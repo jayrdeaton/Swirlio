@@ -1,7 +1,7 @@
 import { BlurView, useBlur } from '@rific/auto-paper'
 import { callWorkletCallback, useWorkletCallback } from '@rific/core'
 import { FAB, useHoldToRepeat, useHoldToRepeatByKey, useVibration } from '@rific/feedback-press'
-import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { Portal, useTheme } from 'react-native-paper'
@@ -14,7 +14,7 @@ import { RANDOMIZE_HOLD_REPEAT_MS } from '@/constants/holdToRepeat'
 import { triggerStackLayout } from '@/constants/sheetLayout'
 import { ControlGroup, useControlGroups, useControlGroupSheetDrawer, useOpenControlGroup } from '@/hooks/controlGroups'
 import { useSwirlRandomize } from '@/hooks/swirlRandomize'
-import { GESTURE_TARGET_ORDER, GestureTarget } from '@/hooks/useEpicenter'
+import { GESTURE_TARGET_ORDER, GestureTarget, isGestureTargetOn } from '@/hooks/useEpicenter'
 import { useShutterSound, useTypewriterSound } from '@/hooks/useMechanicalSounds'
 import { useSwirlSettings } from '@/hooks/useSwirlSettings'
 
@@ -43,10 +43,10 @@ const TRANSPORT_LONG_PRESS_MS = 400
 const FAN_CENTER_RADIUS_PX = FAB_HEIGHT_MEDIUM / 2
 // How close a drag has to land to one wedge's own resting dx/dy (see GestureFanItem's fanItemOffset)
 // to count as aiming at it. Comfortably bigger than a wedge's own visual footprint (FAB_HEIGHT_SMALL)
-// so it doesn't take pixel-perfect aim, but still under half the ~92px gap between adjacent wedges at
-// FAN_RADIUS/4 items spread across the full 180° (see GestureFanItem's own FAN_ANGLE_SPAN_DEG), so
-// neighboring wedges don't fight over the same touch. Retune by feel on a real device, same disclaimer
-// as every other gesture-calibration constant in this codebase.
+// so it doesn't take pixel-perfect aim. Neighboring wedges sit a fixed ~70px apart however many are
+// showing (see GestureFanItem's own FAN_STEP_DEG), and where two capture circles overlap the nearer
+// wedge wins (see fanGesture's own onUpdate), so they never fight over the same touch. Retune by feel
+// on a real device, same disclaimer as every other gesture-calibration constant in this codebase.
 const FAN_CAPTURE_RADIUS_PX = 42
 // How fast Cycle shape and Forward's own long-presses (see useHoldToRepeat) keep stepping for as long
 // as they're held, once the initial TRANSPORT_LONG_PRESS_MS hold has already fired the first step via
@@ -383,12 +383,33 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
     action()
   }
 
+  // The wedges the fan shows: every target whose layer is on (see useEpicenter.ts's isGestureTargetOn,
+  // the same values the sheets' layer switches read), in GESTURE_TARGET_ORDER, plus the active target
+  // even when its layer is off. That exception is what keeps a gesture through 0 working: twisting
+  // Particles down to 0 beads, or pinching Gravity to 0, turns the layer off, and the target has to
+  // stay put for the next twist or pinch to bring it back (Mirror has its own switch, so 0 lines is
+  // still on). It also keeps the fan showing what the primary FAB shows; the
+  // wedge leaves once something else is picked (index.tsx moves the active target off a switched-off
+  // layer itself when a sheet closes).
+  //
+  // Frozen while the fan is open, as a joined key so an unchanged list keeps the same array: a drag
+  // live-selects wedges as it crosses them, so with an off layer active, crossing onto another wedge
+  // would drop the off one and slide every other wedge under the finger. Catching up only once the fan
+  // has closed means the change lands while every wedge is retracted onto the primary FAB anyway.
+  // Adjusted during render, the same "state from the previous render" shape index.tsx's sheet
+  // override uses.
+  const liveFanTargetsKey = GESTURE_TARGET_ORDER.filter((target) => activeTargets.has(target) || isGestureTargetOn(target, settings)).join(',')
+  const [fanTargetsKey, setFanTargetsKey] = useState(liveFanTargetsKey)
+  if (!gestureFanOpen && fanTargetsKey !== liveFanTargetsKey) setFanTargetsKey(liveFanTargetsKey)
+  const fanTargets = useMemo(() => fanTargetsKey.split(',') as GestureTarget[], [fanTargetsKey])
+
   // Backs the primary FAB's own press-drag-release gesture (see fanGesture further down) - every
-  // wedge's own resting dx/dy (see GestureFanItem/fanItemOffset), computed once up front rather than
-  // inside the gesture's own worklet, since GESTURE_TARGET_ORDER never changes at runtime. Captured
-  // fresh by fanGesture's closure every render, the same way useEpicenter.ts's own worklets close over
-  // plain per-render constants (wedgeAngleDeg, copyCount, etc.) rather than needing a SharedValue.
-  const fanWedgeOffsets = useMemo(() => GESTURE_TARGET_ORDER.map((target, index) => ({ target, ...fanItemOffset(index, GESTURE_TARGET_ORDER.length) })), [])
+  // showing wedge's own resting dx/dy (see GestureFanItem/fanItemOffset) and its GESTURE_TARGET_ORDER
+  // index (the zone a hit reports, see fanZone), computed once per fanTargets rather than inside the
+  // gesture's own worklet. Captured fresh by fanGesture's closure every render, the same way
+  // useEpicenter.ts's own worklets close over plain per-render constants (wedgeAngleDeg, copyCount,
+  // etc.) rather than needing a SharedValue.
+  const fanWedgeOffsets = useMemo(() => fanTargets.map((target, index) => ({ zone: GESTURE_TARGET_ORDER.indexOf(target), ...fanItemOffset(index, fanTargets.length) })), [fanTargets])
   const { selection: hapticSelection, notification: hapticNotification } = useVibration()
   const playTypewriter = useTypewriterSound()
   const playShutter = useShutterSound()
@@ -584,7 +605,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
         }
       }
       const centerDistance = Math.sqrt(event.translationX * event.translationX + event.translationY * event.translationY)
-      const nextZone = nearestDistance <= FAN_CAPTURE_RADIUS_PX ? nearestIndex : centerDistance <= FAN_CENTER_RADIUS_PX ? -1 : -2
+      const nextZone = nearestDistance <= FAN_CAPTURE_RADIUS_PX ? fanWedgeOffsets[nearestIndex].zone : centerDistance <= FAN_CENTER_RADIUS_PX ? -1 : -2
       if (nextZone !== fanZone.value) {
         // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
         fanZone.value = nextZone
@@ -990,15 +1011,19 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
           view-flattening optimizes away on native, leaving GestureDetector with no real view left to
           attach its gesture recognizer to. */}
           <View testID='gesture-target-cluster' collapsable={false} style={styles.gestureTargetCluster}>
-            {GESTURE_TARGET_ORDER.map((target, index) => {
-              const { dx, dy } = fanItemOffset(index, GESTURE_TARGET_ORDER.length)
+            {/* Every target keeps its item mounted, so one whose layer turns back on fans out from the
+            primary FAB like the rest; one that isn't in fanTargets just stays retracted and untouchable
+            (open false) when the fan opens. */}
+            {GESTURE_TARGET_ORDER.map((target) => {
+              const fanIndex = fanTargets.indexOf(target)
+              const { dx, dy } = fanIndex >= 0 ? fanItemOffset(fanIndex, fanTargets.length) : { dx: 0, dy: 0 }
               return (
                 <GestureFanItem
                   key={target}
                   icon={GESTURE_TARGET_ICONS[target]}
                   testID={`fab-target-${target}`}
                   active={activeTargets.has(target)}
-                  open={gestureFanOpen}
+                  open={gestureFanOpen && fanIndex >= 0}
                   dx={dx}
                   dy={dy}
                   onPress={() => {

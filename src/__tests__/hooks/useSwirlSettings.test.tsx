@@ -1270,7 +1270,7 @@ describe('useSwirlSettings', () => {
   // new visual layer, not device-capability/interface/interaction-feel state, so Reset all resets
   // every one of these four fields to its default, unlike gestureTarget/shakeEnabled/etc. above.
   // particleCount's own default (0) is what turns beads back off - see swirlSettingsRanges.ts's own
-  // MIN_PARTICLE_COUNT comment - the same way DEFAULT_MIRROR_LINES already turns mirroring back off.
+  // MIN_PARTICLE_COUNT comment.
   it('resetSettings restores every particle field to its default', async () => {
     ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null)
     const { getApi } = await renderProbe()
@@ -1294,20 +1294,28 @@ describe('useSwirlSettings', () => {
       expect(getApi().settings.particleColors).toEqual(['#FFFFFF'])
     })
   })
-  // Mirror, Particles and Gravity are on whenever their value isn't 0. Their switches move the value
-  // between 0 and a remembered amount (lastMirrorLines/lastParticleCount/lastGravity), which every
-  // nonzero set records, so a twist or slider that passes through 0 keeps the last real amount.
+  // Particles and Gravity are on whenever their value isn't 0. Their switches move the value between 0
+  // and a remembered amount (lastParticleCount/lastGravity), which every nonzero set records, so a
+  // twist or slider that passes through 0 keeps the last real amount. Mirror's switch is its own flag
+  // (mirrorEnabled), so it can be on at 0 lines.
   describe('layer switches', () => {
     it('starts every remembered amount at its starter value', async () => {
       ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null)
       const { getApi } = await renderProbe()
 
-      expect(getApi().settings.lastMirrorLines).toBe(3)
       expect(getApi().settings.lastParticleCount).toBe(40)
       expect(getApi().settings.lastGravity).toBe(1)
     })
 
-    it('moves mirrorLines between 0 and the remembered amount', async () => {
+    it('starts Mirror on at 0 lines on a fresh install', async () => {
+      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null)
+      const { getApi } = await renderProbe()
+
+      expect(getApi().settings.mirrorEnabled).toBe(true)
+      expect(getApi().settings.mirrorLines).toBe(0)
+    })
+
+    it('switches Mirror off and on without touching its line count', async () => {
       ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null)
       const { getApi } = await renderProbe()
 
@@ -1317,16 +1325,17 @@ describe('useSwirlSettings', () => {
       await act(async () => {
         getApi().setMirrorEnabled(false)
       })
-      expect(getApi().settings.mirrorLines).toBe(0)
-      expect(getApi().settings.lastMirrorLines).toBe(4)
+      expect(getApi().settings.mirrorEnabled).toBe(false)
+      expect(getApi().settings.mirrorLines).toBe(4)
 
       await act(async () => {
         getApi().setMirrorEnabled(true)
       })
+      expect(getApi().settings.mirrorEnabled).toBe(true)
       expect(getApi().settings.mirrorLines).toBe(4)
     })
 
-    it('keeps the last nonzero amount when a dial passes through 0', async () => {
+    it('keeps Mirror on when the line count passes through 0', async () => {
       ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null)
       const { getApi } = await renderProbe()
 
@@ -1336,12 +1345,22 @@ describe('useSwirlSettings', () => {
         })
       }
       expect(getApi().settings.mirrorLines).toBe(0)
-      expect(getApi().settings.lastMirrorLines).toBe(2)
+      expect(getApi().settings.mirrorEnabled).toBe(true)
+    })
+
+    // The slider and the twist both go through setMirrorLines.
+    it('switches Mirror on when its line count changes', async () => {
+      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null)
+      const { getApi } = await renderProbe()
 
       await act(async () => {
-        getApi().setMirrorEnabled(true)
+        getApi().setMirrorEnabled(false)
       })
-      expect(getApi().settings.mirrorLines).toBe(2)
+      await act(async () => {
+        getApi().setMirrorLines(3)
+      })
+      expect(getApi().settings.mirrorEnabled).toBe(true)
+      expect(getApi().settings.mirrorLines).toBe(3)
     })
 
     it('turns beads on at the starter count on a fresh install', async () => {
@@ -1374,24 +1393,29 @@ describe('useSwirlSettings', () => {
       expect(getApi().settings.gravity).toBe(-2)
     })
 
-    it('never moves a switch from the KeepingSwitch setters randomize and group Reset use', async () => {
+    it('never moves a switch from the KeepingSwitch setters randomize, group Reset and undo use', async () => {
       ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null)
       const { getApi } = await renderProbe()
 
-      // Off: only the remembered amount changes
+      // Off: Beads and Gravity only change their remembered amount; Mirror keeps the new count for
+      // later and stays off.
+      await act(async () => {
+        getApi().setMirrorEnabled(false)
+      })
       await act(async () => {
         getApi().setMirrorLinesKeepingSwitch(5)
         getApi().setParticleCountKeepingSwitch(90)
         getApi().setGravityKeepingSwitch(-3)
       })
-      expect(getApi().settings.mirrorLines).toBe(0)
-      expect(getApi().settings.lastMirrorLines).toBe(5)
+      expect(getApi().settings.mirrorEnabled).toBe(false)
+      expect(getApi().settings.mirrorLines).toBe(5)
       expect(getApi().settings.particleCount).toBe(0)
       expect(getApi().settings.lastParticleCount).toBe(90)
       expect(getApi().settings.gravity).toBe(0)
       expect(getApi().settings.lastGravity).toBe(-3)
 
-      // On: the live value changes and stays on, never landing on 0
+      // On: the live value changes and stays on. Beads and Gravity never land on 0 (their off
+      // position); Mirror can, and stays on.
       await act(async () => {
         getApi().setMirrorEnabled(true)
         getApi().setParticlesEnabled(true)
@@ -1401,13 +1425,14 @@ describe('useSwirlSettings', () => {
         getApi().setParticleCountKeepingSwitch(12)
         getApi().setGravityKeepingSwitch(0)
       })
-      expect(getApi().settings.mirrorLines).toBe(1)
+      expect(getApi().settings.mirrorLines).toBe(0)
+      expect(getApi().settings.mirrorEnabled).toBe(true)
       expect(getApi().settings.particleCount).toBe(12)
       expect(getApi().settings.gravity).toBe(0)
       expect(getApi().settings.lastGravity).toBe(-3)
     })
 
-    it('Reset All leaves only the pattern on and restores the starter amounts', async () => {
+    it('Reset All leaves Pattern on and Mirror on at 0 lines, and restores the starter amounts', async () => {
       ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(null)
       const { getApi } = await renderProbe()
 
@@ -1418,29 +1443,47 @@ describe('useSwirlSettings', () => {
         getApi().setPatternVisible(false)
       })
       await act(async () => {
+        getApi().setMirrorEnabled(false)
+      })
+      await act(async () => {
         getApi().resetSettings()
       })
 
       expect(getApi().settings.patternVisible).toBe(true)
+      expect(getApi().settings.mirrorEnabled).toBe(true)
       expect(getApi().settings.mirrorLines).toBe(0)
       expect(getApi().settings.particleCount).toBe(0)
       expect(getApi().settings.gravity).toBe(0)
-      expect(getApi().settings.lastMirrorLines).toBe(3)
       expect(getApi().settings.lastParticleCount).toBe(40)
       expect(getApi().settings.lastGravity).toBe(1)
     })
 
     it('hydrates remembered amounts, keeping the starter for 0 and clamping the rest', async () => {
-      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ lastMirrorLines: 0, lastParticleCount: 999, lastGravity: -9 }))
+      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ lastParticleCount: 999, lastGravity: -9 }))
       const { getApi } = await renderProbe()
-      expect(getApi().settings.lastMirrorLines).toBe(3)
       expect(getApi().settings.lastParticleCount).toBe(150)
       expect(getApi().settings.lastGravity).toBe(-5)
 
-      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ lastGravity: 0, lastMirrorLines: 9 }))
+      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ lastGravity: 0, lastParticleCount: 0 }))
       const { getApi: getSecondApi } = await renderProbe()
       expect(getSecondApi().settings.lastGravity).toBe(1)
-      expect(getSecondApi().settings.lastMirrorLines).toBe(6)
+      expect(getSecondApi().settings.lastParticleCount).toBe(40)
+    })
+
+    it('hydrates the Mirror switch, and loads one saved before it existed as on, whatever the line count', async () => {
+      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ mirrorEnabled: false, mirrorLines: 4 }))
+      const { getApi } = await renderProbe()
+      expect(getApi().settings.mirrorEnabled).toBe(false)
+      expect(getApi().settings.mirrorLines).toBe(4)
+
+      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ mirrorLines: 0, lastMirrorLines: 3 }))
+      const { getApi: getSecondApi } = await renderProbe()
+      expect(getSecondApi().settings.mirrorEnabled).toBe(true)
+      expect(getSecondApi().settings.mirrorLines).toBe(0)
+
+      ;(AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify({ mirrorEnabled: 'yes' }))
+      const { getApi: getThirdApi } = await renderProbe()
+      expect(getThirdApi().settings.mirrorEnabled).toBe(true)
     })
   })
 })

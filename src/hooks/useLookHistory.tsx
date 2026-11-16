@@ -30,9 +30,10 @@ const MAX_LOOK_HISTORY = 100
 // particleColors/particleCount/particleShapes/particleSize joined the same way - useRerollUnits.tsx's
 // own particles group can touch every one of them, so a "back" after a particles randomize/tweak needs
 // all of them restorable here too. particleCount doubles as the whole feature's own on/off switch (0
-// means off, the same convention mirrorLines already uses - see swirlSettingsRanges.ts's own
-// MIN_PARTICLE_COUNT comment), so restoring it alone already restores on/off state; there's no separate
-// boolean field to carry here. Beads no longer have their own particleGravity/particleFriction/
+// means off - see swirlSettingsRanges.ts's own MIN_PARTICLE_COUNT comment), so restoring it alone
+// already restores on/off state; there's no separate boolean field to carry here. mirrorLines no
+// longer does: Mirror's switch is its own flag (mirrorEnabled), restored only by entries that carry it
+// (see ExtraResetFields), and restoring mirrorLines never moves it (setMirrorLinesKeepingSwitch). Beads no longer have their own particleGravity/particleFriction/
 // particleSides fields at all - they read straight off gravity/bounceFriction/polygonSides below, which
 // this Look already restores for the pattern/mirror side of things. particleBorderColors/
 // particleBorderWidth joined once border color/width became their own reroll units too (see
@@ -53,8 +54,10 @@ type Look = Pick<SwirlSettings, 'backgroundColors' | 'bounceFriction' | 'cropRad
 // a chrome preference, not the art - see resetSettings' own comment in useSwirlSettings.tsx), so there's
 // nothing here for an undo entry to restore. Rather than widen Look itself for everyone (which would
 // reintroduce exactly that surprise-revert risk for every other push), only resetAllSettings' own entry
-// additionally carries these - see captureExtraResetFields/pushHistory below for how.
-export type ExtraResetFields = Pick<SwirlSettings, 'backgroundCycleSpeed' | 'fixedSpacing' | 'foregroundCycleSpeed' | 'micSensitivity' | 'mirrorRotationSpeed' | 'patternVisible' | 'rotationSpeed' | 'zoomSpeed'>
+// additionally carries these - see captureExtraResetFields/pushHistory below for how. mirrorEnabled is
+// carried the same way patternVisible is: by Reset All's entry, and by a Mirror randomize's, which
+// switches Mirror on (see index.tsx's switchOnLayer).
+export type ExtraResetFields = Pick<SwirlSettings, 'backgroundCycleSpeed' | 'fixedSpacing' | 'foregroundCycleSpeed' | 'micSensitivity' | 'mirrorEnabled' | 'mirrorRotationSpeed' | 'patternVisible' | 'rotationSpeed' | 'zoomSpeed'>
 type LookHistoryEntry = Look & Partial<ExtraResetFields>
 
 const LOOK_HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
@@ -75,7 +78,7 @@ function isValidLookShapeList(value: unknown): value is ParticleShape[] {
 // missing even one field, or carrying one of the wrong type, isn't safely restorable, so an invalid
 // entry is dropped from the array entirely here rather than partially trusted. Range validation
 // (cropRadius in bounds, mirrorLines an integer in range, and so on) isn't repeated here either:
-// restoreLook's own setters (setCropRadius, setMirrorLines, ...) already clamp everything on the way
+// restoreLook's own setters (setCropRadius, setMirrorLinesKeepingSwitch, ...) already clamp everything on the way
 // in, the same safety net every other caller of those setters already relies on. The 7
 // ExtraResetFields are the one part of a LookHistoryEntry that's genuinely optional (only
 // resetAllSettings' own entries carry them, see its own comment) - validated as "absent, or present
@@ -113,6 +116,7 @@ function isValidLookHistoryEntry(value: unknown): value is LookHistoryEntry {
     (candidate.fixedSpacing === undefined || typeof candidate.fixedSpacing === 'boolean') &&
     (candidate.foregroundCycleSpeed === undefined || typeof candidate.foregroundCycleSpeed === 'number') &&
     (candidate.micSensitivity === undefined || typeof candidate.micSensitivity === 'number') &&
+    (candidate.mirrorEnabled === undefined || typeof candidate.mirrorEnabled === 'boolean') &&
     (candidate.mirrorRotationSpeed === undefined || typeof candidate.mirrorRotationSpeed === 'number') &&
     (candidate.patternVisible === undefined || typeof candidate.patternVisible === 'boolean') &&
     (candidate.rotationSpeed === undefined || typeof candidate.rotationSpeed === 'number') &&
@@ -148,7 +152,7 @@ function sanitizeLookHistory(rawValue: string): LookHistoryEntry[] {
 // every field captureLook/restoreLook/captureExtraResetFields touch already lives on that one context,
 // so there's nothing for index.tsx to thread through by hand.
 export function useLookHistory() {
-  const { settings, setBackgroundColors, setBackgroundCycleSpeed, setBounceFriction, setCropRadius, setCropShaped, setDashStyle, setFixedSpacing, setForegroundColors, setForegroundCycleSpeed, setGravity, setHoleRadius, setHoleShaped, setMicSensitivity, setMirrorAlternateColors, setMirrorGap, setMirrorLines, setMirrorRotationSpeed, setParticleBorderColors, setParticleBorderWidth, setParticleColors, setParticleCount, setParticleShapes, setParticleSize, setPattern, setPatternVisible, setPolygonSides, setRotationSpeed, setStrokeWidth, setTightness, setZoomSpeed } = useSwirlSettings()
+  const { settings, setBackgroundColors, setBackgroundCycleSpeed, setBounceFriction, setCropRadius, setCropShaped, setDashStyle, setFixedSpacing, setForegroundColors, setForegroundCycleSpeed, setGravity, setHoleRadius, setHoleShaped, setMicSensitivity, setMirrorAlternateColors, setMirrorEnabled, setMirrorGap, setMirrorLinesKeepingSwitch, setMirrorRotationSpeed, setParticleBorderColors, setParticleBorderWidth, setParticleColors, setParticleCount, setParticleShapes, setParticleSize, setPattern, setPatternVisible, setPolygonSides, setRotationSpeed, setStrokeWidth, setTightness, setZoomSpeed } = useSwirlSettings()
 
   const captureLook = useCallback(
     (): Look => ({
@@ -186,6 +190,7 @@ export function useLookHistory() {
       fixedSpacing: settings.fixedSpacing,
       foregroundCycleSpeed: settings.foregroundCycleSpeed,
       micSensitivity: settings.micSensitivity,
+      mirrorEnabled: settings.mirrorEnabled,
       mirrorRotationSpeed: settings.mirrorRotationSpeed,
       patternVisible: settings.patternVisible,
       rotationSpeed: settings.rotationSpeed,
@@ -207,7 +212,7 @@ export function useLookHistory() {
       setHoleShaped(look.holeShaped)
       setMirrorAlternateColors(look.mirrorAlternateColors)
       setMirrorGap(look.mirrorGap)
-      setMirrorLines(look.mirrorLines)
+      setMirrorLinesKeepingSwitch(look.mirrorLines)
       setParticleBorderColors(look.particleBorderColors)
       setParticleBorderWidth(look.particleBorderWidth)
       setParticleColors(look.particleColors)
@@ -227,12 +232,13 @@ export function useLookHistory() {
       if (look.fixedSpacing !== undefined) setFixedSpacing(look.fixedSpacing)
       if (look.foregroundCycleSpeed !== undefined) setForegroundCycleSpeed(look.foregroundCycleSpeed)
       if (look.micSensitivity !== undefined) setMicSensitivity(look.micSensitivity)
+      if (look.mirrorEnabled !== undefined) setMirrorEnabled(look.mirrorEnabled)
       if (look.mirrorRotationSpeed !== undefined) setMirrorRotationSpeed(look.mirrorRotationSpeed)
       if (look.patternVisible !== undefined) setPatternVisible(look.patternVisible)
       if (look.rotationSpeed !== undefined) setRotationSpeed(look.rotationSpeed)
       if (look.zoomSpeed !== undefined) setZoomSpeed(look.zoomSpeed)
     },
-    [setBackgroundColors, setBackgroundCycleSpeed, setBounceFriction, setCropRadius, setCropShaped, setDashStyle, setFixedSpacing, setForegroundColors, setForegroundCycleSpeed, setGravity, setHoleRadius, setHoleShaped, setMicSensitivity, setMirrorAlternateColors, setMirrorGap, setMirrorLines, setMirrorRotationSpeed, setParticleBorderColors, setParticleBorderWidth, setParticleColors, setParticleCount, setParticleShapes, setParticleSize, setPattern, setPatternVisible, setPolygonSides, setRotationSpeed, setStrokeWidth, setTightness, setZoomSpeed]
+    [setBackgroundColors, setBackgroundCycleSpeed, setBounceFriction, setCropRadius, setCropShaped, setDashStyle, setFixedSpacing, setForegroundColors, setForegroundCycleSpeed, setGravity, setHoleRadius, setHoleShaped, setMicSensitivity, setMirrorAlternateColors, setMirrorEnabled, setMirrorGap, setMirrorLinesKeepingSwitch, setMirrorRotationSpeed, setParticleBorderColors, setParticleBorderWidth, setParticleColors, setParticleCount, setParticleShapes, setParticleSize, setPattern, setPatternVisible, setPolygonSides, setRotationSpeed, setStrokeWidth, setTightness, setZoomSpeed]
   )
 
   const [lookHistory, setLookHistory] = useState<LookHistoryEntry[]>([])

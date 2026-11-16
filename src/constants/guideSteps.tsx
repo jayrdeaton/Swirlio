@@ -24,10 +24,13 @@ interface GuideStepsInput {
 //   the card says "reshape" rather than listing ten effects. A two-finger tap is always the next
 //   pattern. On desktop web the wheel/trackpad scroll is the pinch (index.tsx's wheel handler), and
 //   there is no twist or two-finger tap.
-// - Pick a Target: the bottom-center button opens the target fan (OnScreenControls). The touch copy
-//   points at the one combination that makes the kaleidoscope: a fresh install has 0 mirror lines,
-//   and twisting with Mirror picked is how lines get added (it's exempt from the 0-lines fallback to
-//   Pattern). Desktop can't twist, so it lists the targets instead.
+// - Pick a Target: the bottom-center button opens the target fan (OnScreenControls), which only
+//   offers the layers that are switched on. A fresh install has Pattern on and Mirror on at 0 lines
+//   (Mirror's switch is its own flag, see useSwirlSettings.tsx's mirrorEnabled), so its fan is Pattern,
+//   Crop and Mirror. The touch copy points at the one combination that makes the kaleidoscope:
+//   twisting with Mirror picked adds lines (it's exempt from the 0-lines fallback to Pattern).
+//   Desktop can't twist, so it points at the Mirror Lines slider, in the sheets the top-right Mirror
+//   trigger opens.
 // - Tap, Shake, Tilt: a one-finger tap swaps the colors whatever the target. Shake is on by default on
 //   native; tilt is off (since 2026-11-08), so the card names its toggle, Tilt Control in the gravity
 //   group's sheet. Existing players kept tilt on (their saved setting), so the change needed no
@@ -62,7 +65,7 @@ export function getGuideSteps({ touch, native }: GuideStepsInput): GuideStep[] {
         },
     {
       title: 'Pick a Target',
-      body: touch ? 'The bottom button picks what you move. Pick Mirror and twist for a kaleidoscope.' : 'The bottom button picks what you move: Pattern, Crop, Particles, Mirror, or Gravity.',
+      body: touch ? 'The bottom button picks what you move. Pick Mirror and twist for a kaleidoscope.' : 'The bottom button picks what you move. Add Mirror Lines, top right, for a kaleidoscope.',
       art: <GuideTargetFan />
     },
     native

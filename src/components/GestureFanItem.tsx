@@ -5,27 +5,25 @@ import { GlassToggleFab } from './GlassToggleFab'
 import { FAB_HEIGHT_MEDIUM, FAB_HEIGHT_SMALL } from './LabeledFab'
 import { IconOrRenderFn } from './MdIcon'
 
-// How far each fan item sits from the primary FAB's own center once open, and how wide a wedge the
-// whole fan sweeps - a full semicircle rather than a narrower arc biased toward straight up: the
-// neighboring FABs don't stay put (see OnScreenControls' own fanFlanksStyle), fading out of the way
-// whenever the fan opens, so there's no reason to hold back from the whole upper half of the circle.
-// At 180°, the first and last entries in GESTURE_TARGET_ORDER land exactly due left/right (see
-// fanItemOffset's own angleDeg below) rather than just leaning that direction, which also makes the
-// fixed spatial layout a little easier to learn by feel - even though OnScreenControls' own fanGesture
-// now reveals itself the moment a pick starts (see its own onReveal comment), so this is no longer
-// something you'd need to do purely blind. FAN_RADIUS is tuned by eye, not derived from anything -
-// expect it to move once it's actually visible on a real device.
+// How far each fan item sits from the primary FAB's own center once open, and how far apart
+// neighboring items sit around that circle. The fan only shows the targets whose layer is on (see
+// OnScreenControls' fanTargets), so the count varies: items keep this fixed spacing and stay centered
+// on straight up, rather than stretching across a fixed arc. All five fill the upper half exactly
+// (the first and last due left and right); fewer bunch toward the top instead of two of them landing
+// level with the button. The neighboring FABs don't stay put either way (see OnScreenControls' own
+// fanFlanksStyle), fading out of the way whenever the fan opens. FAN_RADIUS is tuned by eye, not
+// derived from anything - expect it to move once it's actually visible on a real device.
 const FAN_RADIUS = 92
-const FAN_ANGLE_SPAN_DEG = 180
+const FAN_STEP_DEG = 45
 // Exported for OnScreenControls' own fanFlanksStyle, which fades the transport row's other two flanks
 // out in step with these items fanning open - same duration either way, one consistent motion.
 export const FAN_DURATION_MS = 220
 
-// Evenly spaces `total` items across FAN_ANGLE_SPAN_DEG, centered straight up (0,-FAN_RADIUS) at the
-// midpoint index. Plain trig on plain numbers, not a worklet - this only ever runs during render to
-// produce each item's fixed *target* offset, never inside an animated callback.
+// Spaces `total` items FAN_STEP_DEG apart, centered straight up (0,-FAN_RADIUS) at the midpoint
+// index. Plain trig on plain numbers, not a worklet - this only ever runs during render to produce
+// each item's fixed *target* offset, never inside an animated callback.
 export function fanItemOffset(index: number, total: number) {
-  const angleDeg = total <= 1 ? 0 : -FAN_ANGLE_SPAN_DEG / 2 + (FAN_ANGLE_SPAN_DEG * index) / (total - 1)
+  const angleDeg = (index - (total - 1) / 2) * FAN_STEP_DEG
   const angleRad = (angleDeg * Math.PI) / 180
   return { dx: FAN_RADIUS * Math.sin(angleRad), dy: -FAN_RADIUS * Math.cos(angleRad) }
 }

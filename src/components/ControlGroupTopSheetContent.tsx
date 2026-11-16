@@ -12,7 +12,7 @@ import { useSwirlRandomize } from '@/hooks/swirlRandomize'
 import { useSwirlReset } from '@/hooks/swirlReset'
 import { MAX_PARTICLE_COLOR_BUCKETS } from '@/hooks/useParticleField'
 import { useSwapColors } from '@/hooks/useSwapColors'
-import { DEFAULT_BACKGROUND_COLORS, DEFAULT_BOUNCE_FRICTION, DEFAULT_DASH_STYLE, DEFAULT_FIXED_SPACING, DEFAULT_FOREGROUND_COLORS, DEFAULT_MIRROR_ALTERNATE_COLORS, DEFAULT_MIRROR_GAP, DEFAULT_MIRROR_ROTATION_SPEED, DEFAULT_PARTICLE_BORDER_COLORS, DEFAULT_PARTICLE_BORDER_WIDTH, DEFAULT_PARTICLE_COLORS, DEFAULT_PARTICLE_SHAPES, DEFAULT_PARTICLE_SIZE, DEFAULT_STROKE_WIDTH, DEFAULT_TIGHTNESS, STARTER_GRAVITY, STARTER_MIRROR_LINES, STARTER_PARTICLE_COUNT, useSwirlSettings } from '@/hooks/useSwirlSettings'
+import { DEFAULT_BACKGROUND_COLORS, DEFAULT_BOUNCE_FRICTION, DEFAULT_DASH_STYLE, DEFAULT_FIXED_SPACING, DEFAULT_FOREGROUND_COLORS, DEFAULT_MIRROR_ALTERNATE_COLORS, DEFAULT_MIRROR_GAP, DEFAULT_MIRROR_LINES, DEFAULT_MIRROR_ROTATION_SPEED, DEFAULT_PARTICLE_BORDER_COLORS, DEFAULT_PARTICLE_BORDER_WIDTH, DEFAULT_PARTICLE_COLORS, DEFAULT_PARTICLE_SHAPES, DEFAULT_PARTICLE_SIZE, DEFAULT_STROKE_WIDTH, DEFAULT_TIGHTNESS, STARTER_GRAVITY, STARTER_PARTICLE_COUNT, useSwirlSettings } from '@/hooks/useSwirlSettings'
 
 import { ActionFab } from './ActionFab'
 import { FAB_ROW_GAP, FabRow } from './FabRow'
@@ -114,9 +114,8 @@ export function ControlGroupTopSheetContent() {
                 icon='backup-restore'
                 label='Reset'
                 onPress={() => {
-                  // Keeps the Mirror switch where it is: back to the starter line count if it's on,
-                  // or just the remembered amount if it's off.
-                  setMirrorLinesKeepingSwitch(STARTER_MIRROR_LINES)
+                  // Keeps the Mirror switch where it is (on at 0 lines is the default, and still on).
+                  setMirrorLinesKeepingSwitch(DEFAULT_MIRROR_LINES)
                   setMirrorRotationSpeed(DEFAULT_MIRROR_ROTATION_SPEED)
                   setMirrorGap(DEFAULT_MIRROR_GAP)
                   setMirrorAlternateColors(DEFAULT_MIRROR_ALTERNATE_COLORS)
@@ -124,11 +123,10 @@ export function ControlGroupTopSheetContent() {
                 }}
               />
               {/* This layer's on switch, the same power icon and slot (right after Randomize/Reset) in the
-              Pattern, Mirror, Particles and Gravity sheets. Mirror, Particles and Gravity are on whenever
-              their value isn't 0: the switch moves the value between 0 and the amount it remembers
-              (see useSwirlSettings.tsx's set*Enabled), so a twist or slider that passes through 0 is the
-              same off position, and touching a layer's controls turns it back on. */}
-              <SettingToggleFab icon='power' label='Mirror' value={settings.mirrorLines > 0} onValueChange={setMirrorEnabled} />
+              Pattern, Mirror, Particles and Gravity sheets. Mirror's is its own flag, like Pattern's
+              (see useSwirlSettings.tsx's mirrorEnabled): it can be on at 0 lines, and switching it off
+              keeps the line count. Changing the count (its slider, a twist) switches it on. */}
+              <SettingToggleFab icon='power' label='Mirror' value={settings.mirrorEnabled} onValueChange={setMirrorEnabled} />
               {/* Shares this row with Randomize/Reset rather than getting a break of its own (compare
               Pattern/Line below, which do break their own trailing toggle out): with only 3 FABs
               total in this group, a forced break just left two sparse rows - 2 icons up top, 1 alone

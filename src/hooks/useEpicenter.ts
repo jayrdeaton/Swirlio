@@ -36,6 +36,33 @@ export type GestureTarget = 'pattern' | 'mirror' | 'gravity' | 'crop' | 'particl
 // `.has('specific-value')` membership check, not an exhaustive switch.
 export const GESTURE_TARGET_ORDER: GestureTarget[] = ['pattern', 'crop', 'particles', 'mirror', 'gravity']
 
+// The settings each target's layer switch reads (ControlGroupTopSheetContent's power toggles):
+// Pattern and Mirror have their own booleans (Mirror can be on at 0 lines), Particles and Gravity are
+// on while their value isn't 0. Crop has no layer of its own: it only cuts the pattern's stroke
+// (PatternLayer's cropClip, never the beads), so it's on and off with Pattern.
+export type GestureTargetLayers = { gravity: number; mirrorEnabled: boolean; particleCount: number; patternVisible: boolean }
+
+export function isGestureTargetOn(target: GestureTarget, layers: GestureTargetLayers): boolean {
+  switch (target) {
+    case 'pattern':
+    case 'crop':
+      return layers.patternVisible
+    case 'particles':
+      return layers.particleCount > 0
+    case 'mirror':
+      return layers.mirrorEnabled
+    case 'gravity':
+      return layers.gravity !== 0
+  }
+}
+
+// Where the active target goes once its layer is off: the first target in fan order whose layer is
+// on, or `target` itself when every layer is off (there's nothing better to move to).
+export function gestureTargetOrFallback(target: GestureTarget, layers: GestureTargetLayers): GestureTarget {
+  if (isGestureTargetOn(target, layers)) return target
+  return GESTURE_TARGET_ORDER.find((candidate) => isGestureTargetOn(candidate, layers)) ?? target
+}
+
 // How hard tilt pulls on whichever of pattern/mirror is its active target - a fixed constant, not a
 // user-facing setting: gravity already has its own slider for "how strong is a pull," and reusing that
 // same knob for tilt would mean turning gravity all the way down also gutted tilt's own responsiveness,

@@ -151,8 +151,8 @@ export function useRerollUnits(): { rerollUnits: (() => void)[]; rerollUnitsByGr
         }
       },
       { group: 'line', audioDriven: false, reroll: () => setDashStyle(DASH_STYLE_ORDER[Math.floor(Math.random() * DASH_STYLE_ORDER.length)]) },
-      // 1 and up, never 0: 0 is the Mirror switch's off position, and randomize leaves switches alone
-      // (an off mirror only gets its remembered amount rerolled - see setMirrorLinesKeepingSwitch).
+      // 1 and up, never 0, so a random look always has wedges once Mirror is on. Leaves the Mirror
+      // switch alone (setMirrorLinesKeepingSwitch): an off mirror just keeps the new count for later.
       { group: 'mirror', audioDriven: false, reroll: () => setMirrorLinesKeepingSwitch(randomInt(1, MAX_MIRROR_LINES)) },
       { group: 'mirror', audioDriven: true, reroll: () => setMirrorGap(skewedInRange(MIN_MIRROR_GAP, MAX_MIRROR_GAP, true)) },
       { group: 'mirror', audioDriven: false, reroll: () => setMirrorAlternateColors(Math.random() < 0.5) },

@@ -22,14 +22,14 @@ import { PATTERN_ORDER } from '@/constants/patterns'
 import { randomHexColor } from '@/constants/randomColor'
 import { MAX_RADIUS_TO_REFERENCE_RATIO, RIPPLE_BASE_COUNT, rippleModulus, rippleSpacing } from '@/constants/rippleMath'
 import { DASH_STYLE_ORDER } from '@/constants/strokeDash'
-import { controlsAutoHideDelayMs, MAX_RAINBOW_SOUP_COLORS } from '@/constants/swirlSettingsRanges'
+import { controlsAutoHideDelayMs, defaultSettings, MAX_RAINBOW_SOUP_COLORS } from '@/constants/swirlSettingsRanges'
 import { ControlGroup, useControlGroups, useControlGroupSheetDrawer } from '@/hooks/controlGroups'
 import { SpeedRateWriters, useRegisterSpeedRateWriters } from '@/hooks/speedRateBridge'
 import { useRegisterSwirlRandomize } from '@/hooks/swirlRandomize'
 import { useRegisterSwirlReset } from '@/hooks/swirlReset'
 import { useAudioReactive } from '@/hooks/useAudioReactive'
 import { SCREEN_EDGE_OFFSET, useDragPointPhysics } from '@/hooks/useDragPointPhysics'
-import { GestureTarget, useEpicenter } from '@/hooks/useEpicenter'
+import { GestureTarget, gestureTargetOrFallback, useEpicenter } from '@/hooks/useEpicenter'
 import { ExtraResetFields, useLookHistory } from '@/hooks/useLookHistory'
 import { useLoopingProgress } from '@/hooks/useLoopingProgress'
 import { useRelaySound, useShutterSound, useTypewriterSound } from '@/hooks/useMechanicalSounds'
@@ -442,18 +442,27 @@ export default function SwirlScreen() {
   // selectGestureTarget below for the other half (writing back whenever it changes). The initializer
   // function (not a bare Set literal) avoids constructing a throwaway Set on every render this state
   // doesn't itself trigger - useState only ever calls it once, on mount.
-  const [activeTargets, setActiveTargets] = useState<Set<GestureTarget>>(() => new Set<GestureTarget>([settings.gestureTarget]))
-  // At 0 mirror lines there's no wedge for the mirror anchor to move - a single, unmirrored copy has
-  // no boundary to speak of (see Spiral.tsx's `active`). That's not a reason to lock the gesture
-  // *target* itself out (mirror can always be selected in the fan, same "pre-arm ahead of having
-  // anything to act on" reasoning as Mirror gap/rotation speed already get while mirrorLines is 0 - see
-  // ControlGroupBottomSheetContent's own comment) - but the live drag/long-press it now dispatches
-  // redirects to pattern instead (see useEpicenter.ts's own targetsPattern/targetsMirror fallback),
-  // since there'd otherwise be nothing visible for it to move or spin. mirrorAvailable itself
-  // is a narrower, separate gate: only the ambient mirror-rotation clock below (mirrorPaused) and the
-  // "mirrors going off" effect further down, both genuinely about there being no wedge to animate on
-  // their own, independent of whatever a live gesture happens to be doing.
-  const mirrorAvailable = settings.mirrorLines > 0
+  //
+  // A target whose layer is switched off isn't offered in the fan (see OnScreenControls' fanTargets),
+  // so the seed skips one too: a saved target that's off now starts on the first one that's on
+  // (gestureTargetOrFallback). Not written back - settings.gestureTarget stays the last pick.
+  const [activeTargets, setActiveTargets] = useState<Set<GestureTarget>>(() => new Set<GestureTarget>([gestureTargetOrFallback(settings.gestureTarget, settings)]))
+  // The line count the kaleidoscope actually draws: Mirror's switch (settings.mirrorEnabled) off
+  // draws none whatever settings.mirrorLines holds, so everything that draws or acts on wedges (the
+  // canvas, the beads' reflections, the drag fallback below, the rotation snap) reads this instead.
+  // Only the mirror twist reads settings.mirrorLines itself, since it dials the saved count.
+  const drawnMirrorLines = settings.mirrorEnabled ? settings.mirrorLines : 0
+  // At 0 drawn lines there's no wedge for the mirror anchor to move - a single, unmirrored copy has
+  // no boundary to speak of (see Spiral.tsx's `active`). Mirror can still be the active target: it's
+  // in the fan whenever its switch is on (0 lines included, so a twist can add them), and opening the
+  // Mirror sheet points the canvas at it either way (see the sheet override below). The live
+  // drag/long-press it dispatches then redirects to pattern instead (see useEpicenter.ts's own
+  // targetsPattern/targetsMirror fallback), since there'd otherwise be nothing visible for it to move
+  // or spin. mirrorAvailable itself is a narrower, separate gate: only the ambient mirror-rotation
+  // clock below (mirrorPaused) and the "mirrors going off" effect further down, both genuinely about
+  // there being no wedge to animate on their own, independent of whatever a live gesture happens to
+  // be doing.
+  const mirrorAvailable = drawnMirrorLines > 0
   // Direct selection (the fan picks a target by name, replacing whatever was active) rather than the
   // old tap-to-cycle-through-them - one tap reaches any target, including ones several positions
   // further "around" than the old model, which stopped scaling once gravity brought the option count
@@ -490,6 +499,13 @@ export default function SwirlScreen() {
   // useState (not a ref) for preOverrideTargets too, since this codebase's lint rules (react-hooks/
   // refs) forbid reading or writing a ref's .current during render - only state reads/writes are safe
   // there.
+  //
+  // Closing a sheet is also where the active target leaves a layer that got switched off (its layer
+  // switch, a slider to 0, Reset All in Settings): whatever is restored, or kept when no override ran,
+  // moves to the first target whose layer is on (gestureTargetOrFallback), since the fan won't offer
+  // it again. Only here, not whenever a layer reads 0: twisting Particles or pinching Gravity to 0 on
+  // the canvas switches that layer off, and moving the target then would take the next twist or pinch
+  // away from it. Session-only like the override itself, so settings.gestureTarget is untouched.
   const [preOverrideTargets, setPreOverrideTargets] = useState<Set<GestureTarget> | null>(null)
   const sheetOverrideKey = `${groupSheetVisible}:${activeGroup ?? ''}`
   const [lastSheetOverrideKey, setLastSheetOverrideKey] = useState(sheetOverrideKey)
@@ -499,9 +515,13 @@ export default function SwirlScreen() {
     if (target) {
       if (preOverrideTargets === null) setPreOverrideTargets(activeTargets)
       if (!(activeTargets.size === 1 && activeTargets.has(target))) setActiveTargets(new Set([target]))
-    } else if (!groupSheetVisible && preOverrideTargets !== null) {
-      setActiveTargets(preOverrideTargets)
-      setPreOverrideTargets(null)
+    } else if (!groupSheetVisible) {
+      const restored = preOverrideTargets ?? activeTargets
+      const current = [...restored][0]
+      const next = gestureTargetOrFallback(current, settings)
+      if (next !== current) setActiveTargets(new Set([next]))
+      else if (preOverrideTargets !== null) setActiveTargets(preOverrideTargets)
+      if (preOverrideTargets !== null) setPreOverrideTargets(null)
     }
   }
 
@@ -1023,8 +1043,8 @@ export default function SwirlScreen() {
   // angle and the eventual spring target round-trip through that signed space. mirrorRotationSign is
   // always exactly ±1, so dividing back out by it is safe.
   const trySnapMirrorRotation = useCallback(() => {
-    if (settings.mirrorLines < 1) return
-    const increment = 90 / settings.mirrorLines
+    if (drawnMirrorLines < 1) return
+    const increment = 90 / drawnMirrorLines
     const currentAngle = mirrorProgress.value * 360 * mirrorRotationSign.value
     const nearestAngle = nearestMultipleOf(currentAngle, increment)
     if (Math.abs(currentAngle - nearestAngle) > SNAP_ANGLE_TOLERANCE_DEG) return
@@ -1038,7 +1058,7 @@ export default function SwirlScreen() {
         mirrorPaused.value = false
       }
     })
-  }, [mirrorPaused, mirrorProgress, mirrorRotationSign, settings.mirrorLines])
+  }, [drawnMirrorLines, mirrorPaused, mirrorProgress, mirrorRotationSign])
 
   // The outer-field drag's own release (see useEpicenter.ts's panGesture onEnd, which computes this
   // angular velocity around the active target's own center from the release event) - a fast flick hands
@@ -1205,7 +1225,7 @@ export default function SwirlScreen() {
   const effectiveGravityCenterX = useDerivedValue(() => (!gravityTargetActiveShared.value || gravityManualControl.value || !tiltEnabledShared.value ? gravityHandle.x.value : withSpring(tiltX.value, TILT_EASE_SPRING)))
   const effectiveGravityCenterY = useDerivedValue(() => (!gravityTargetActiveShared.value || gravityManualControl.value || !tiltEnabledShared.value ? gravityHandle.y.value : withSpring(tiltY.value, TILT_EASE_SPRING)))
 
-  const { epicenterX, epicenterY, mirrorAnchorX, mirrorAnchorY, gravityActive, panGesture, longPressGesture, recenterPattern, recenterMirror } = useEpicenter(selection, hideControls, handleBounce, selection, settings.mirrorLines, settings.patternVisible, bounceFriction, gravity, followSpeed, effectiveGravityCenterX, effectiveGravityCenterY, activeTargets, gravityHandle, isDraggingGravity, gravityManualControl, applyPatternRotationRelease, applyMirrorRotationRelease, applyZoomRelease, applyMirrorCycleRelease, baseRotation, baseRotationPaused, mirrorProgress, mirrorPaused, mirrorRotationSign, manualPulseOffset, basePulse, basePulsePaused, foregroundCycleRate, backgroundCycleRate, minCycleRate, maxCycleRate, tiltX, tiltY, tiltEnabledShared)
+  const { epicenterX, epicenterY, mirrorAnchorX, mirrorAnchorY, gravityActive, panGesture, longPressGesture, recenterPattern, recenterMirror } = useEpicenter(selection, hideControls, handleBounce, selection, drawnMirrorLines, settings.patternVisible, bounceFriction, gravity, followSpeed, effectiveGravityCenterX, effectiveGravityCenterY, activeTargets, gravityHandle, isDraggingGravity, gravityManualControl, applyPatternRotationRelease, applyMirrorRotationRelease, applyZoomRelease, applyMirrorCycleRelease, baseRotation, baseRotationPaused, mirrorProgress, mirrorPaused, mirrorRotationSign, manualPulseOffset, basePulse, basePulsePaused, foregroundCycleRate, backgroundCycleRate, minCycleRate, maxCycleRate, tiltX, tiltY, tiltEnabledShared)
 
   // useParticleField.ts's own separate useWindowDimensions() call - cheap, and matches how
   // useEpicenter.ts already gets its own independent copy rather than threading width/height through
@@ -1216,7 +1236,7 @@ export default function SwirlScreen() {
   // file (see targetsPatternRotation and friends further down) - used both here (gating
   // useParticleField's own gestures) and again near the pinch/rotation gestures below.
   const targetsParticles = activeTargets.has('particles')
-  const { positionX: particlePositionX, positionY: particlePositionY, colorIndex: particleColorIndex, shapeIndex: particleShapeIndex, borderColorIndex: particleBorderColorIndex, particleFrameTick, particlePanGesture, particleGatherGesture } = useParticleField(particleCount, gravity, bounceFriction, effectiveGravityCenterX, effectiveGravityCenterY, particleSize, mirrorAnchorX, mirrorAnchorY, particleWindowWidth, particleWindowHeight, settings.mirrorLines, targetsParticles)
+  const { positionX: particlePositionX, positionY: particlePositionY, colorIndex: particleColorIndex, shapeIndex: particleShapeIndex, borderColorIndex: particleBorderColorIndex, particleFrameTick, particlePanGesture, particleGatherGesture } = useParticleField(particleCount, gravity, bounceFriction, effectiveGravityCenterX, effectiveGravityCenterY, particleSize, mirrorAnchorX, mirrorAnchorY, particleWindowWidth, particleWindowHeight, drawnMirrorLines, targetsParticles)
 
   // Drives GravityWell's particles (Spiral.tsx) - bounceFriction's own speed, full stop (see
   // gravityParticleFrictionSpeed's own comment and GRAVITY_PARTICLE_FRICTION_MIN/MAX_SPEED above).
@@ -1285,12 +1305,20 @@ export default function SwirlScreen() {
   // more of SwirlSettings than Look's own 16 fields cover - the speed sliders, fixedSpacing,
   // micSensitivity - so without this, "back" would restore the *look* correctly but silently leave
   // those extra fields stuck at their just-reset defaults.
+  //
+  // Reset All leaves only Pattern and Mirror (at 0 lines) switched on (the layer values go back to
+  // defaultSettings), so an active Particles or Gravity target moves to Pattern here, the same move
+  // closing a sheet makes (see the sheet override above), since the transport row's hold never opens
+  // one.
   const resetAllSettings = useCallback(() => {
     pushHistory(captureExtraResetFields())
     resetSettings()
     resetPattern()
     resetMirror()
-  }, [captureExtraResetFields, pushHistory, resetMirror, resetPattern, resetSettings])
+    const current = [...activeTargets][0]
+    const next = gestureTargetOrFallback(current, defaultSettings)
+    if (next !== current) setActiveTargets(new Set([next]))
+  }, [activeTargets, captureExtraResetFields, pushHistory, resetMirror, resetPattern, resetSettings])
 
   // Long-press bonus on the corner Pause/Play FAB (see OnScreenControls' pauseFab) - recentres AND
   // reorients every point unconditionally, not just whichever gesture target(s) happen to be active.
@@ -1832,8 +1860,9 @@ export default function SwirlScreen() {
   // layer on: asking to see a random version of it shouldn't leave it hidden. Its rerolls never move
   // the switch on their own (see useRerollUnits.tsx's *KeepingSwitch setters), so with the layer off
   // they've just rerolled the amount this puts back. Shake and randomize-everything never call this,
-  // so they leave every switch where it was. Undo restores the switch too: the values it reads from
-  // (mirrorLines, particleCount, gravity) are Look fields, captured before the reroll.
+  // so they leave every switch where it was. Undo restores the switch too: particleCount and gravity
+  // are Look fields, captured before the reroll, and a Mirror randomize's entry carries
+  // mirrorEnabled along with it (Mirror's switch is its own flag, like patternVisible).
   const switchOnLayer = useCallback(
     (group: ControlGroup | GestureTarget) => {
       if (group === 'mirror') setMirrorEnabled(true)
@@ -1845,11 +1874,11 @@ export default function SwirlScreen() {
 
   const randomizeGroup = useCallback(
     (group: ControlGroup) => {
-      pushHistoryAndReroll(rerollUnitsByGroup[group], group === 'colors' ? { backgroundCycleSpeed: settings.backgroundCycleSpeed, foregroundCycleSpeed: settings.foregroundCycleSpeed } : group === 'pattern' ? { patternVisible: settings.patternVisible } : undefined)
+      pushHistoryAndReroll(rerollUnitsByGroup[group], group === 'colors' ? { backgroundCycleSpeed: settings.backgroundCycleSpeed, foregroundCycleSpeed: settings.foregroundCycleSpeed } : group === 'pattern' ? { patternVisible: settings.patternVisible } : group === 'mirror' ? { mirrorEnabled: settings.mirrorEnabled } : undefined)
       if (group === 'pattern') setPatternVisible(true)
       switchOnLayer(group)
     },
-    [pushHistoryAndReroll, rerollUnitsByGroup, setPatternVisible, settings.backgroundCycleSpeed, settings.foregroundCycleSpeed, settings.patternVisible, switchOnLayer]
+    [pushHistoryAndReroll, rerollUnitsByGroup, setPatternVisible, settings.backgroundCycleSpeed, settings.foregroundCycleSpeed, settings.mirrorEnabled, settings.patternVisible, switchOnLayer]
   )
 
   useRegisterSwirlRandomize(randomizeGroup)
@@ -1872,7 +1901,7 @@ export default function SwirlScreen() {
   const randomizeGestureTarget = useCallback(
     (target: GestureTarget) => {
       if (target === 'mirror') {
-        pushHistoryAndReroll([...rerollUnitsByGroup.mirror, ...rerollUnitsByGroup.colors], { backgroundCycleSpeed: settings.backgroundCycleSpeed, foregroundCycleSpeed: settings.foregroundCycleSpeed })
+        pushHistoryAndReroll([...rerollUnitsByGroup.mirror, ...rerollUnitsByGroup.colors], { backgroundCycleSpeed: settings.backgroundCycleSpeed, foregroundCycleSpeed: settings.foregroundCycleSpeed, mirrorEnabled: settings.mirrorEnabled })
         switchOnLayer(target)
         return
       }
@@ -1889,7 +1918,7 @@ export default function SwirlScreen() {
       pushHistoryAndReroll(rerollUnitsByGroup[target])
       switchOnLayer(target)
     },
-    [pushHistoryAndReroll, rerollUnitsByGroup, rerollUnitsCropHole, setPatternVisible, settings.backgroundCycleSpeed, settings.foregroundCycleSpeed, settings.patternVisible, switchOnLayer]
+    [pushHistoryAndReroll, rerollUnitsByGroup, rerollUnitsCropHole, setPatternVisible, settings.backgroundCycleSpeed, settings.foregroundCycleSpeed, settings.mirrorEnabled, settings.patternVisible, switchOnLayer]
   )
 
   // The top-right EdgeRevealZone's own long-press bonus (see its own onRandomizeEverything prop
@@ -2444,7 +2473,7 @@ export default function SwirlScreen() {
             holeRadius={holeRadius}
             holeShaped={settings.holeShaped}
             fixedSpacing={settings.fixedSpacing}
-            mirrorLines={settings.mirrorLines}
+            mirrorLines={drawnMirrorLines}
             mirrorAlternateColors={settings.mirrorAlternateColors}
             mirrorGap={mirrorGap}
             epicenterX={epicenterX}

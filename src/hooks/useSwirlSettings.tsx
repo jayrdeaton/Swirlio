@@ -71,7 +71,6 @@ export {
   MIN_TIGHTNESS,
   MIN_ZOOM_SPEED,
   STARTER_GRAVITY,
-  STARTER_MIRROR_LINES,
   STARTER_PARTICLE_COUNT
 } from '@/constants/swirlSettingsRanges'
 
@@ -172,12 +171,12 @@ export type SwirlSettings = {
   // shaped outer crop can still have a plain circular hole punched out of it (or vice versa). See
   // Spiral.tsx's cropClip.
   holeShaped: boolean
-  // The last nonzero gravity, mirror line count and bead count - what each layer's on switch puts
-  // back after it was switched off (see setGravityEnabled/setMirrorEnabled/setParticlesEnabled).
-  // Recorded by setGravity/setMirrorLines/setParticleCount whenever they set a nonzero value, so a
-  // twist, pinch or slider that passes through 0 keeps the last real amount. Never 0 themselves.
+  // The last nonzero gravity and bead count - what each layer's on switch puts back after it was
+  // switched off (see setGravityEnabled/setParticlesEnabled). Recorded by setGravity/setParticleCount
+  // whenever they set a nonzero value, so a pinch, twist or slider that passes through 0 keeps the
+  // last real amount. Never 0 themselves. Mirror needs none: its switch is its own flag
+  // (mirrorEnabled), so switching it off never touches mirrorLines.
   lastGravity: number
-  lastMirrorLines: number
   lastParticleCount: number
   // A linear gain applied to the raw mic RMS before useAudioReactive's own dB normalization (see
   // rmsToUnit there) - shifts the whole quiet-to-loud window rather than just clipping harder at the
@@ -190,6 +189,12 @@ export type SwirlSettings = {
   // duplicate that switch by also going down to 0).
   micSensitivity: number
   mirrorAlternateColors: boolean
+  // The Mirror switch, separate from mirrorLines (unlike Beads and Gravity, which are off at 0), so
+  // Mirror can be on at 0 lines: no wedges yet, but still offered in the gesture-target fan, where a
+  // twist adds lines. Off draws no mirror whatever mirrorLines is (index.tsx reads mirrorLines as 0
+  // then), and keeps the count for when it's switched back on. Changing the line count (the slider, a
+  // twist) switches it on; randomize, Reset and undo never do (setMirrorLinesKeepingSwitch).
+  mirrorEnabled: boolean
   // How much of each wedge's own angle opens up as empty canvas between it and its neighbors - 0 (the
   // default) is the original edge-to-edge kaleidoscope, no gap at all. A fraction of the wedge's own
   // angle (see kaleidoscope.ts's wedgeClipPath), not a fixed degree amount, so the same setting reads
@@ -288,11 +293,13 @@ type SwirlSettingsContextValue = {
   setForegroundCycleSpeed: (speed: number) => void
   setGestureTarget: (target: GestureTarget) => void
   setGravity: (gravity: number) => void
-  // Gravity's on switch: off sets gravity to 0, on puts back lastGravity. Mirror and Beads below work
-  // the same way, so "on" is always just "the value isn't 0".
+  // Gravity's on switch: off sets gravity to 0, on puts back lastGravity. Beads below work the same
+  // way, so for those two "on" is just "the value isn't 0". Mirror's switch is its own flag
+  // (mirrorEnabled).
   setGravityEnabled: (enabled: boolean) => void
   // Randomize's version of setGravity/setMirrorLines/setParticleCount: never moves a layer's switch.
-  // Writes the live value when the layer is on, and only the remembered amount when it's off.
+  // For Gravity and Beads it writes the live value when the layer is on, and only the remembered
+  // amount when it's off; for Mirror it just sets the line count (0 included), on or off.
   setGravityKeepingSwitch: (gravity: number) => void
   setGravityMarkerVisible: (visible: boolean) => void
   setHapticsEnabled: (enabled: boolean) => void
@@ -415,8 +422,8 @@ export function SwirlSettingsProvider({ children }: { children: React.ReactNode 
       setForegroundColors: (colors) => setSettings((prev) => (colors.length > 0 ? { ...prev, foregroundColors: colors } : prev)),
       setForegroundCycleSpeed: (speed) => setSettings((prev) => (Number.isFinite(speed) ? { ...prev, foregroundCycleSpeed: clamp(speed, MIN_CYCLE_SPEED, MAX_CYCLE_SPEED) } : prev)),
       setGestureTarget: (target) => setSettings((prev) => ({ ...prev, gestureTarget: target })),
-      // gravity, mirrorLines and particleCount each remember their last nonzero value (lastGravity/
-      // lastMirrorLines/lastParticleCount) for their layer's on switch, set*Enabled below.
+      // gravity and particleCount each remember their last nonzero value (lastGravity/
+      // lastParticleCount) for their layer's on switch, set*Enabled below.
       setGravity: (gravity) =>
         setSettings((prev) => {
           if (!Number.isFinite(gravity)) return prev
@@ -441,24 +448,10 @@ export function SwirlSettingsProvider({ children }: { children: React.ReactNode 
       setHoleShaped: (shaped) => setSettings((prev) => ({ ...prev, holeShaped: shaped })),
       setMicSensitivity: (sensitivity) => setSettings((prev) => (Number.isFinite(sensitivity) ? { ...prev, micSensitivity: clamp(sensitivity, MIN_MIC_SENSITIVITY, MAX_MIC_SENSITIVITY) } : prev)),
       setMirrorAlternateColors: (enabled) => setSettings((prev) => ({ ...prev, mirrorAlternateColors: enabled })),
-      setMirrorEnabled: (enabled) =>
-        setSettings((prev) => {
-          if (enabled === prev.mirrorLines > 0) return prev
-          return enabled ? { ...prev, mirrorLines: prev.lastMirrorLines } : { ...prev, mirrorLines: 0, lastMirrorLines: prev.mirrorLines }
-        }),
-      setMirrorLinesKeepingSwitch: (lines) =>
-        setSettings((prev) => {
-          if (!Number.isFinite(lines)) return prev
-          const next = clampInt(lines, 1, MAX_MIRROR_LINES)
-          return prev.mirrorLines > 0 ? { ...prev, mirrorLines: next, lastMirrorLines: next } : { ...prev, lastMirrorLines: next }
-        }),
+      setMirrorEnabled: (enabled) => setSettings((prev) => (prev.mirrorEnabled === enabled ? prev : { ...prev, mirrorEnabled: enabled })),
+      setMirrorLinesKeepingSwitch: (lines) => setSettings((prev) => (Number.isFinite(lines) ? { ...prev, mirrorLines: clampInt(lines, MIN_MIRROR_LINES, MAX_MIRROR_LINES) } : prev)),
       setMirrorGap: (gap) => setSettings((prev) => (Number.isFinite(gap) ? { ...prev, mirrorGap: clamp(gap, MIN_MIRROR_GAP, MAX_MIRROR_GAP) } : prev)),
-      setMirrorLines: (lines) =>
-        setSettings((prev) => {
-          if (!Number.isFinite(lines)) return prev
-          const next = clampInt(lines, MIN_MIRROR_LINES, MAX_MIRROR_LINES)
-          return { ...prev, mirrorLines: next, lastMirrorLines: next > 0 ? next : prev.lastMirrorLines }
-        }),
+      setMirrorLines: (lines) => setSettings((prev) => (Number.isFinite(lines) ? { ...prev, mirrorEnabled: true, mirrorLines: clampInt(lines, MIN_MIRROR_LINES, MAX_MIRROR_LINES) } : prev)),
       setMirrorRotationSpeed: (speed) => setSettings((prev) => (Number.isFinite(speed) ? { ...prev, mirrorRotationSpeed: clamp(speed, MIN_MIRROR_ROTATION_SPEED, MAX_MIRROR_ROTATION_SPEED) } : prev)),
       // Empty lists are refused, same as setForegroundColors/setBackgroundColors above.
       // Empty lists are refused, same as setParticleColors below - there'd be nothing left for a

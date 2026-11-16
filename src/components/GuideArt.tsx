@@ -155,7 +155,7 @@ function FanCenterIcon({ index, progress, color }: { index: number; progress: Sh
 
 export function GuideTargetFan() {
   const { colors } = useTheme()
-  // Reduced motion rests on Mirror, the target the card's touch copy points at.
+  // Reduced motion rests on Mirror, the target the card's copy points at.
   const progress = useLoop(LOOP_MS * 2, 0.7)
 
   return (

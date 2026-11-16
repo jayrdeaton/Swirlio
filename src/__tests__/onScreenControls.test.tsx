@@ -104,6 +104,11 @@ jest.mock('@/hooks/swirlRandomize', () => ({
 // test the way triggerStackExpanded's real toggle-driven state does.
 let mockPattern = 'spiral'
 let mockDashStyle = 'solid'
+// The four values the layer switches read (see useEpicenter.ts's isGestureTargetOn), which decide
+// which wedges the fan shows. Every layer on by default, so the fan shows all five; a test switches
+// one off by replacing this before rendering.
+const ALL_LAYERS_ON = { patternVisible: true, mirrorEnabled: true, particleCount: 40, gravity: 1 }
+let mockLayers = ALL_LAYERS_ON
 jest.mock('@/hooks/useSwirlSettings', () => {
   const { useState } = require('react')
   return {
@@ -118,7 +123,7 @@ jest.mock('@/hooks/useSwirlSettings', () => {
       const [cropShaped, setCropShaped] = useState(true)
       const [holeShaped, setHoleShaped] = useState(true)
       return {
-        settings: { triggerStackExpanded, gravityMarkerVisible, tiltEnabled, cropShaped, holeShaped, pattern: mockPattern, dashStyle: mockDashStyle },
+        settings: { triggerStackExpanded, gravityMarkerVisible, tiltEnabled, cropShaped, holeShaped, pattern: mockPattern, dashStyle: mockDashStyle, ...mockLayers },
         setTriggerStackExpanded,
         setGravityMarkerVisible,
         setTiltEnabled,
@@ -215,6 +220,7 @@ describe('OnScreenControls', () => {
     mockBlurEnabled = true
     mockPattern = 'spiral'
     mockDashStyle = 'solid'
+    mockLayers = ALL_LAYERS_ON
   })
 
   // Drives the primary FAB's own press-drag-release gesture (see OnScreenControls' own fanGesture) the
@@ -242,9 +248,10 @@ describe('OnScreenControls', () => {
 
   // The exact dx/dy fanGesture's own onUpdate hit-tests each wedge against (see GestureFanItem's own
   // fanItemOffset) - dragging to exactly this point always lands well within FAN_CAPTURE_RADIUS_PX of
-  // the wedge it names, regardless of the radius/angle-span constants' own current tuning.
-  function wedgeOffset(target: GestureTarget) {
-    return fanItemOffset(GESTURE_TARGET_ORDER.indexOf(target), GESTURE_TARGET_ORDER.length)
+  // the wedge it names, regardless of the radius/spacing constants' own current tuning. `shown` is the
+  // fan's own list (OnScreenControls' fanTargets) when some layers are off.
+  function wedgeOffset(target: GestureTarget, shown: GestureTarget[] = GESTURE_TARGET_ORDER) {
+    return fanItemOffset(shown.indexOf(target), shown.length)
   }
 
   // Faded via animated opacity rather than conditionally rendered (see EdgeRevealZones, which relies
@@ -580,21 +587,92 @@ describe('OnScreenControls', () => {
     expect(fanItemOpacity(screen, 'mirror')).toBeGreaterThan(0)
   })
 
-  // Mirror is always a selectable gesture target now, even at 0 mirror lines (see index.tsx's
-  // mirrorAvailable comment) - every fan item, including mirror, is reachable regardless of mode.
-  it('leaves every fan item, including mirror, fully opaque and reachable regardless of mirrorLines', async () => {
+  // The fan only offers targets whose layer is switched on (see OnScreenControls' fanTargets).
+  it('shows every target while every layer is on', async () => {
+    const screen = await renderControls()
+
+    await fanBegin()
+
+    for (const target of GESTURE_TARGET_ORDER) expect(fanItemOpacity(screen, target)).toBe(1)
+    await fanFinalize()
+  })
+
+  it('leaves switched-off layers out of the fan and closes up the gap', async () => {
+    mockLayers = { ...ALL_LAYERS_ON, mirrorEnabled: false, particleCount: 0 }
     const onSelectGestureTarget = jest.fn()
     const screen = await renderControls({ onSelectGestureTarget })
 
     await fanBegin()
 
-    expect(fanItemOpacity(screen, 'mirror')).toBe(1)
+    expect(fanItemOpacity(screen, 'mirror')).toBe(0)
+    expect(fanItemOpacity(screen, 'particles')).toBe(0)
+    expect(screen.getByTestId('fab-target-mirror-fan-item').props.pointerEvents).toBe('none')
+    expect(screen.getByTestId('fab-target-particles-fan-item').props.pointerEvents).toBe('none')
     expect(fanItemOpacity(screen, 'pattern')).toBe(1)
+    expect(fanItemOpacity(screen, 'crop')).toBe(1)
     expect(fanItemOpacity(screen, 'gravity')).toBe(1)
 
-    const { dx, dy } = wedgeOffset('mirror')
-    await fanUpdate(dx, dy)
-    expect(onSelectGestureTarget).toHaveBeenCalledWith('mirror')
+    // The three left keep the fixed spacing, centered on straight up, so due right, where Gravity sits
+    // with all five showing, is open space now and a drag there picks nothing.
+    const allFive = wedgeOffset('gravity')
+    await fanUpdate(allFive.dx, allFive.dy)
+    expect(onSelectGestureTarget).not.toHaveBeenCalled()
+
+    const shown: GestureTarget[] = ['pattern', 'crop', 'gravity']
+    expect(wedgeOffset('crop', shown).dx).toBeCloseTo(0)
+    const gravity = wedgeOffset('gravity', shown)
+    await fanUpdate(gravity.dx, gravity.dy)
+    expect(onSelectGestureTarget).toHaveBeenLastCalledWith('gravity')
+    await fanFinalize()
+  })
+
+  // Crop only cuts the pattern's stroke, so it has no switch of its own and goes with Pattern's.
+  it('leaves Crop out along with Pattern when the pattern is switched off', async () => {
+    mockLayers = { ...ALL_LAYERS_ON, patternVisible: false }
+    const screen = await renderControls({ activeTargets: new Set<GestureTarget>(['gravity']) })
+
+    await fanBegin()
+
+    expect(fanItemOpacity(screen, 'pattern')).toBe(0)
+    expect(fanItemOpacity(screen, 'crop')).toBe(0)
+    expect(fanItemOpacity(screen, 'particles')).toBe(1)
+    expect(fanItemOpacity(screen, 'mirror')).toBe(1)
+    expect(fanItemOpacity(screen, 'gravity')).toBe(1)
+    await fanFinalize()
+  })
+
+  // Twisting Particles to 0 beads (or pinching Gravity to 0) switches the layer off with it still the
+  // target, and the next twist has to be able to bring it back, so the active target keeps its wedge
+  // (see fanTargets' own comment). Mirror stands in for any switched-off active target here.
+  it('keeps the active target in the fan while its layer is off, until something else is picked', async () => {
+    mockLayers = { ...ALL_LAYERS_ON, mirrorEnabled: false }
+    const onSelectGestureTarget = jest.fn()
+    const screen = await renderControls({ activeTargets: new Set<GestureTarget>(['mirror']), onSelectGestureTarget })
+
+    await fanBegin()
+    expect(fanItemOpacity(screen, 'mirror')).toBe(1)
+
+    // Live-select Pattern mid-drag, the way index.tsx would answer onSelectGestureTarget. The fan holds
+    // its wedges where they were for as long as it's open, Mirror included, so nothing slides under
+    // the finger.
+    const pattern = wedgeOffset('pattern')
+    await fanUpdate(pattern.dx, pattern.dy)
+    expect(onSelectGestureTarget).toHaveBeenLastCalledWith('pattern')
+    await act(async () => {
+      screen.rerender(<ControlledOnScreenControls {...defaultProps} activeTargets={new Set<GestureTarget>(['pattern'])} onSelectGestureTarget={onSelectGestureTarget} />)
+    })
+    expect(fanItemOpacity(screen, 'mirror')).toBe(1)
+    const mirror = wedgeOffset('mirror')
+    await fanUpdate(mirror.dx, mirror.dy)
+    expect(onSelectGestureTarget).toHaveBeenLastCalledWith('mirror')
+    await fanUpdate(pattern.dx, pattern.dy)
+    await fanFinalize()
+
+    // Reopened with Pattern picked, Mirror is gone.
+    await fanBegin()
+    expect(fanItemOpacity(screen, 'mirror')).toBe(0)
+    expect(fanItemOpacity(screen, 'pattern')).toBe(1)
+    await fanFinalize()
   })
 
   // Unlike the transport row's other flanks (already faded to pointerEvents 'none' while the fan is

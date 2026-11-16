@@ -116,7 +116,6 @@ export function mergePersistedSettings(rawValue: string): SwirlSettings | null {
       // The amounts each layer's on switch puts back (see SwirlSettings' lastGravity). Never 0, so a
       // 0 or missing value keeps defaultSettings' starter amount.
       ...(typeof persisted.lastGravity === 'number' && Number.isFinite(persisted.lastGravity) && persisted.lastGravity !== 0 ? { lastGravity: clamp(persisted.lastGravity, MIN_GRAVITY, MAX_GRAVITY) } : null),
-      ...(typeof persisted.lastMirrorLines === 'number' && persisted.lastMirrorLines >= 1 ? { lastMirrorLines: clampInt(persisted.lastMirrorLines, 1, MAX_MIRROR_LINES) } : null),
       ...(typeof persisted.lastParticleCount === 'number' && persisted.lastParticleCount >= 1 ? { lastParticleCount: clampInt(persisted.lastParticleCount, 1, MAX_PARTICLE_COUNT) } : null),
       // Checked against PATTERN_ORDER itself rather than an enumerated list of literals: this is
       // what makes retiring a pattern safe later, not just adding one. Whatever's persisted - a
@@ -139,6 +138,8 @@ export function mergePersistedSettings(rawValue: string): SwirlSettings | null {
       ...(typeof persisted.audioReactiveEnabled === 'boolean' ? { audioReactiveEnabled: persisted.audioReactiveEnabled } : null),
       ...(typeof persisted.micSensitivity === 'number' ? { micSensitivity: clamp(persisted.micSensitivity, MIN_MIC_SENSITIVITY, MAX_MIC_SENSITIVITY) } : null),
       ...(typeof persisted.mirrorAlternateColors === 'boolean' ? { mirrorAlternateColors: persisted.mirrorAlternateColors } : null),
+      // Missing (saved before the flag existed) loads as defaultSettings' on, whatever mirrorLines is.
+      ...(typeof persisted.mirrorEnabled === 'boolean' ? { mirrorEnabled: persisted.mirrorEnabled } : null),
       ...(typeof persisted.mirrorGap === 'number' ? { mirrorGap: clamp(persisted.mirrorGap, MIN_MIRROR_GAP, MAX_MIRROR_GAP) } : null),
       ...(typeof persisted.mirrorLines === 'number' ? { mirrorLines: clampInt(persisted.mirrorLines, MIN_MIRROR_LINES, MAX_MIRROR_LINES) } : legacyMirrorLines != null ? { mirrorLines: legacyMirrorLines } : null),
       ...(typeof persisted.mirrorRotationSpeed === 'number' ? { mirrorRotationSpeed: clamp(persisted.mirrorRotationSpeed, MIN_MIRROR_ROTATION_SPEED, MAX_MIRROR_ROTATION_SPEED) } : null),

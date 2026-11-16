@@ -10,7 +10,7 @@ import { MAX_MIRROR_LINES, wedgeVector } from '@/constants/kaleidoscope'
 import { PARTICLE_SHAPE_ORDER, ParticleShape } from '@/constants/particleShapes'
 import { PatternType } from '@/constants/patterns'
 import { DashStyle } from '@/constants/strokeDash'
-import { useControlGroups, useControlGroupSheetDrawer } from '@/hooks/controlGroups'
+import { ControlGroup, useControlGroups, useControlGroupSheetDrawer } from '@/hooks/controlGroups'
 import { SpeedRateWriters, useRegisterSpeedRateWriters } from '@/hooks/speedRateBridge'
 import { useRegisterSwirlReset } from '@/hooks/swirlReset'
 import { useAudioReactive } from '@/hooks/useAudioReactive'
@@ -369,10 +369,10 @@ const defaultMockSettings = {
   holeRadius: 0,
   holeShaped: true,
   lastGravity: 1,
-  lastMirrorLines: 3,
   lastParticleCount: 40,
   micSensitivity: 1,
   mirrorAlternateColors: false,
+  mirrorEnabled: true,
   mirrorGap: 0,
   mirrorLines: 0,
   mirrorRotationSpeed: 0,
@@ -1724,7 +1724,7 @@ describe('SwirlScreen gestures', () => {
     ['particles', () => setParticlesEnabled],
     ['gravity', () => setGravityEnabled]
   ] as const)("onRandomizeGestureTarget('%s') switches that layer on", async (target, getSwitch) => {
-    mockSettings({ mirrorLines: 0, particleCount: 0, gravity: 0 })
+    mockSettings({ mirrorEnabled: false, particleCount: 0, gravity: 0 })
     await renderScreen()
 
     await act(async () => {
@@ -1734,10 +1734,28 @@ describe('SwirlScreen gestures', () => {
     expect(getSwitch()).toHaveBeenCalledWith(true)
   })
 
+  // Mirror's switch is its own flag, not a Look field, so its randomize carries it along in the undo
+  // entry, the way pattern's carries patternVisible.
+  it("onRandomizeGestureTarget('mirror') then onGoBack switches Mirror back off", async () => {
+    mockSettings({ mirrorEnabled: false, mirrorLines: 3 })
+    await renderScreen()
+
+    await act(async () => {
+      getLastControlsProps().onRandomizeGestureTarget('mirror')
+    })
+    expect(setMirrorEnabled).toHaveBeenLastCalledWith(true)
+
+    await act(async () => {
+      getLastControlsProps().onGoBack()
+    })
+    expect(setMirrorEnabled).toHaveBeenLastCalledWith(false)
+    expect(setMirrorLinesKeepingSwitch).toHaveBeenLastCalledWith(3)
+  })
+
   // Shake (and randomize-everything, the same pool) never moves a layer switch: with mirror and
   // beads off, their rerolls only change the amounts the switches will put back.
   it('shake randomize leaves every layer switch where it was', async () => {
-    mockSettings({ mirrorLines: 0, particleCount: 0, gravity: 0 })
+    mockSettings({ mirrorEnabled: false, particleCount: 0, gravity: 0 })
     await renderScreen()
     const shakeCall = mockedUseShakeToRandomize.mock.calls[mockedUseShakeToRandomize.mock.calls.length - 1]
     const randomize = shakeCall[1] as () => void
@@ -2901,9 +2919,143 @@ describe('SwirlScreen gestures', () => {
       expect(getLastControlsProps().activeTargets).toEqual(new Set(['pattern']))
     })
 
-    // At mirrorLines === 0 there's no wedge for 'mirror' to visibly move - the gesture target itself
-    // is never locked out (see index.tsx's mirrorAvailable comment; mirror can still be selected in
-    // the fan), but the drag it now dispatches redirects to the pattern epicentre instead of quietly
+    // The fan only offers targets whose layer is on (see OnScreenControls' fanTargets), so the active
+    // target moves off one that's switched off: at launch, when a sheet closes, and on Reset All. Not
+    // when a canvas twist dials a layer to 0, since the same twist has to be able to dial it back.
+    describe('when its layer is switched off', () => {
+      function setSheet(activeGroup: ControlGroup | null, visible: boolean) {
+        mockedUseControlGroups.mockReturnValue({ activeGroup, setActiveGroup: jest.fn() })
+        mockedUseControlGroupSheetDrawer.mockReturnValue({ close: jest.fn(), isOpen: visible, isVisible: visible, open: jest.fn() })
+      }
+
+      it('starts on the first switched-on target when the saved one is off', async () => {
+        mockSettings({ gestureTarget: 'mirror', mirrorEnabled: false, mirrorLines: 4 })
+        await renderScreen()
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['pattern']))
+      })
+
+      // Mirror's switch is its own flag, so on at 0 lines still counts.
+      it('starts on the saved target while its layer is on, Mirror at 0 lines included', async () => {
+        mockSettings({ gestureTarget: 'mirror', mirrorLines: 0 })
+        await renderScreen()
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['mirror']))
+      })
+
+      it('skips Crop along with Pattern when the pattern is off, and stays put when every layer is off', async () => {
+        mockSettings({ gestureTarget: 'crop', patternVisible: false, mirrorEnabled: false, gravity: 1 })
+        const first = await renderScreen()
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['gravity']))
+        await first.unmount()
+
+        mockSettings({ gestureTarget: 'crop', patternVisible: false, mirrorEnabled: false })
+        await renderScreen()
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['crop']))
+      })
+
+      it('moves off a layer switched off in its sheet once the sheet closes', async () => {
+        mockSettings({ mirrorLines: 4 })
+        const { rerender } = await renderScreen()
+        await selectGestureTarget('mirror')
+
+        setSheet('mirror', true)
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['mirror']))
+
+        // Its layer switch, with the sheet still open: nothing moves yet.
+        mockSettings({ mirrorEnabled: false, mirrorLines: 4 })
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['mirror']))
+
+        setSheet('mirror', false)
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['pattern']))
+      })
+
+      it('still restores the target from before the sheet opened while its layer is on', async () => {
+        mockSettings({ gravity: 1, mirrorLines: 4 })
+        const { rerender } = await renderScreen()
+        await selectGestureTarget('gravity')
+
+        setSheet('mirror', true)
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['mirror']))
+
+        setSheet('mirror', false)
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['gravity']))
+      })
+
+      it('moves off a target switched off by Reset All in the Settings sheet, which has no override of its own', async () => {
+        mockSettings({ gravity: 1 })
+        const { rerender } = await renderScreen()
+        await selectGestureTarget('gravity')
+
+        setSheet('settings', true)
+        mockSettings({ gravity: 0 })
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['gravity']))
+
+        setSheet('settings', false)
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['pattern']))
+      })
+
+      it('moves an active Mirror, Particles or Gravity target to Pattern on the transport hold Reset All', async () => {
+        mockSettings({ particleCount: 40 })
+        await renderScreen()
+        await selectGestureTarget('particles')
+
+        await act(async () => {
+          getLastControlsProps().onResetAllSettings()
+        })
+
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['pattern']))
+      })
+
+      it('keeps the target when a canvas twist dials its layer to 0, with no sheet involved', async () => {
+        mockSettings({ particleCount: 10 })
+        const { rerender } = await renderScreen()
+        await selectGestureTarget('particles')
+
+        mockSettings({ particleCount: 0 })
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+
+        expect(getLastControlsProps().activeTargets).toEqual(new Set(['particles']))
+      })
+
+      // Off draws no mirror whatever the saved count is (index.tsx's drawnMirrorLines).
+      it('draws no mirror lines while Mirror is switched off, and the saved count once it is on', async () => {
+        mockSettings({ mirrorEnabled: false, mirrorLines: 4 })
+        const { rerender } = await renderScreen()
+        expect(getLastSpiralProps().mirrorLines).toBe(0)
+
+        mockSettings({ mirrorEnabled: true, mirrorLines: 4 })
+        await act(async () => {
+          rerender(<SwirlScreen />)
+        })
+        expect(getLastSpiralProps().mirrorLines).toBe(4)
+      })
+    })
+
+    // At mirrorLines === 0 there's no wedge for 'mirror' to visibly move. The fan stops offering it
+    // then, but it can still be the active target (see index.tsx's mirrorAvailable comment), and the
+    // drag it dispatches redirects to the pattern epicentre instead of quietly
     // moving an anchor with nothing to show for it (see useEpicenter.ts's own targetsPattern/
     // targetsMirror fallback).
     it("selecting 'mirror' alone while mirroring is off falls back to dragging the pattern epicentre, not the mirror anchor", async () => {
@@ -4913,7 +5065,7 @@ describe('SwirlScreen gestures', () => {
       expect(setHoleShaped).toHaveBeenLastCalledWith(defaultMockSettings.holeShaped)
       expect(setMirrorAlternateColors).toHaveBeenLastCalledWith(defaultMockSettings.mirrorAlternateColors)
       expect(setMirrorGap).toHaveBeenLastCalledWith(defaultMockSettings.mirrorGap)
-      expect(setMirrorLines).toHaveBeenLastCalledWith(defaultMockSettings.mirrorLines)
+      expect(setMirrorLinesKeepingSwitch).toHaveBeenLastCalledWith(defaultMockSettings.mirrorLines)
       expect(setPattern).toHaveBeenLastCalledWith(defaultMockSettings.pattern)
       expect(setPolygonSides).toHaveBeenLastCalledWith(defaultMockSettings.polygonSides)
       expect(setStrokeWidth).toHaveBeenLastCalledWith(defaultMockSettings.strokeWidth)
@@ -4992,7 +5144,7 @@ describe('SwirlScreen gestures', () => {
       expect(setHoleShaped).toHaveBeenLastCalledWith(defaultMockSettings.holeShaped)
       expect(setMirrorAlternateColors).toHaveBeenLastCalledWith(defaultMockSettings.mirrorAlternateColors)
       expect(setMirrorGap).toHaveBeenLastCalledWith(defaultMockSettings.mirrorGap)
-      expect(setMirrorLines).toHaveBeenLastCalledWith(defaultMockSettings.mirrorLines)
+      expect(setMirrorLinesKeepingSwitch).toHaveBeenLastCalledWith(defaultMockSettings.mirrorLines)
       expect(setPattern).toHaveBeenLastCalledWith(defaultMockSettings.pattern)
       expect(setPolygonSides).toHaveBeenLastCalledWith(defaultMockSettings.polygonSides)
       expect(setStrokeWidth).toHaveBeenLastCalledWith(defaultMockSettings.strokeWidth)
@@ -5265,7 +5417,7 @@ describe('SwirlScreen gestures', () => {
     // pushHistory beforehand has to be enough to restore the *entire* prior look in one onGoBack, not
     // just whichever single field the other hot keys touch.
     it('onResetAllSettings pushes one history entry capturing the whole prior look before wiping it', async () => {
-      mockSettings({ dashStyle: 'dots', mirrorLines: 3, pattern: 'star' })
+      mockSettings({ dashStyle: 'dots', mirrorEnabled: false, mirrorLines: 3, pattern: 'star' })
       await renderScreen()
 
       await act(async () => {
@@ -5279,7 +5431,10 @@ describe('SwirlScreen gestures', () => {
       })
       expect(setPattern).toHaveBeenLastCalledWith('star')
       expect(setDashStyle).toHaveBeenLastCalledWith('dots')
-      expect(setMirrorLines).toHaveBeenLastCalledWith(3)
+      // The line count without moving the switch, then the switch itself, as Reset All's entry carries it.
+      expect(setMirrorLinesKeepingSwitch).toHaveBeenLastCalledWith(3)
+      expect(setMirrorLines).not.toHaveBeenCalled()
+      expect(setMirrorEnabled).toHaveBeenLastCalledWith(false)
       expect(getLastControlsProps().backDisabled).toBe(true)
     })
 
