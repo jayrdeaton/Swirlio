@@ -2326,10 +2326,6 @@ describe('SwirlScreen gestures', () => {
       mockSettings({ rotationSpeed: 0 })
       await renderScreen()
 
-      // cancelAnimation still matters here for the rarer mid-reset case (see baseRotationRate's own
-      // sync effect in index.tsx) - but the real proof it's stopped is that stepping the frame callback
-      // doesn't move it.
-      expect(cancelAnimation).toHaveBeenCalled()
       const before = getLastSpiralProps().rotation.value
       await act(async () => {
         stepBaseRotation(1000)
@@ -2762,26 +2758,42 @@ describe('SwirlScreen gestures', () => {
 
     // effectiveRotationSpeed/effectiveMirrorRotationSpeed/effectiveZoomSpeed each treat a mapped 0
     // as "not spinning," exactly like a zeroed slider already does (see the "rotation"/"mirror
-    // rotation" describe blocks above) - so silence across every band should cancel all three
-    // animations even though the manual sliders underneath are all left at a spinning, nonzero value.
+    // rotation" describe blocks above) - so silence across every band should stop all three clocks
+    // even though the manual sliders underneath are all left at a spinning, nonzero value.
     it('audio silence overrides every spinning slider value into a stop', async () => {
       mockSettings({ audioReactiveEnabled: true, mirrorLines: 4, mirrorRotationSpeed: 2, rotationSpeed: 3, zoomSpeed: 2 })
       mockedUseAudioReactive.mockReturnValue({ bass: { value: 0 } as any, mid: 0, treble: 0, loudness: 0 })
       await renderScreen()
 
-      expect(cancelAnimation).toHaveBeenCalled()
+      const { mirrorRotation, pulse, rotation } = getLastSpiralProps()
+      const before = [rotation.value, mirrorRotation.value, pulse.value]
+      await act(async () => {
+        stepBaseRotation(1000)
+        stepMirrorProgress(1000)
+        stepBasePulse(1000)
+      })
+      expect([rotation.value, mirrorRotation.value, pulse.value]).toEqual(before)
     })
 
     // The reverse: every band reading something overrides every zeroed slider into motion. Zeroed
-    // manual settings would normally cancel rotation, mirror rotation, and pulse all three (see the
+    // manual settings would normally stop rotation, mirror rotation, and pulse all three (see the
     // same describe blocks above) - none of them should here, since audio-reactive mode is reading
     // mid/treble instead of any of those settings.
-    it('a nonzero reading on every band overrides every zeroed slider into motion, cancelling nothing', async () => {
+    it('a nonzero reading on every band overrides every zeroed slider into motion', async () => {
       mockSettings({ audioReactiveEnabled: true, mirrorLines: 4, mirrorRotationSpeed: 0, rotationSpeed: 0, zoomSpeed: 0 })
       mockedUseAudioReactive.mockReturnValue({ bass: { value: 0.5 } as any, mid: 0.5, treble: 0.5, loudness: 0.5 })
       await renderScreen()
 
-      expect(cancelAnimation).not.toHaveBeenCalled()
+      const { mirrorRotation, pulse, rotation } = getLastSpiralProps()
+      const before = [rotation.value, mirrorRotation.value, pulse.value]
+      await act(async () => {
+        stepBaseRotation(1000)
+        stepMirrorProgress(1000)
+        stepBasePulse(1000)
+      })
+      expect(rotation.value).not.toBe(before[0])
+      expect(mirrorRotation.value).not.toBe(before[1])
+      expect(pulse.value).not.toBe(before[2])
     })
 
     // stopAndSnapGesture (the two-finger long press - see the gesture describe block above) zeroes

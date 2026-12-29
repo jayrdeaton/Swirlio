@@ -306,17 +306,16 @@ export function useSwirlRotation({ drawnMirrorLines, effectiveMirrorRotationSpee
     // Neither depends on pattern anymore: rotationSpeed means the same thing (a plain rate) for every
     // pattern, so there's no more spinning/opt-in split to branch on here. effectiveRotationSpeed, not
     // settings.rotationSpeed directly, so a quiet stretch of audio (treble mapping to 0) stops the spin
-    // the same way a zeroed slider already does. cancelAnimation(baseRotation) only matters for the
-    // rarer case of zeroing mid-reset, to also cut off an in-flight reset spring rather than let it keep
-    // settling underneath a stopped pattern.
-    if (effectiveRotationSpeed === 0) {
-      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment above
-      baseRotationRate.value = 0
-      cancelAnimation(baseRotation)
-      return
-    }
+    // the same way a zeroed slider already does.
+    //
+    // A spring still in flight on baseRotation is left to land, never cancelled here: it's a reset or a
+    // snap, and a stop is what starts a snap (a slow release or a two-finger hold sets the speed to 0 and
+    // snaps in the same call, so this effect always runs mid-spring). Cancelling it left the pattern short
+    // of its angle, and left baseRotationPaused set for good, since only a spring that finishes clears it:
+    // no later speed could turn the pattern until another drag or reset.
+    // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment above
     baseRotationRate.value = (360 / BASE_ROTATION_DURATION_MS) * effectiveRotationSpeed
-  }, [baseRotation, baseRotationRate, effectiveRotationSpeed])
+  }, [baseRotationRate, effectiveRotationSpeed])
 
   useEffect(() => {
     // A speed of exactly 0 means mirrorProgress is frozen (see its own useLoopingProgress call
