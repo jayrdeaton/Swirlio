@@ -17,6 +17,7 @@ import { clamp } from '@/constants/clamp'
 import { computeEffectiveSwirlValues } from '@/constants/effectiveSwirlValues'
 import { gravityParticleFrictionSpeed } from '@/constants/gravityWellMath'
 import { MAX_MIRROR_LINES, MIN_MIRROR_LINES } from '@/constants/kaleidoscope'
+import { APP_STORE_ID } from '@/constants/links'
 import { PARTICLE_SHAPE_ORDER } from '@/constants/particleShapes'
 import { PATTERN_ORDER } from '@/constants/patterns'
 import { randomHexColor } from '@/constants/randomColor'
@@ -305,7 +306,7 @@ const GROUP_GESTURE_TARGET: Partial<Record<ControlGroup, GestureTarget>> = {
 // after hydration, so the page showed its URL until the JS loaded. Route-level metadata is rendered into
 // the HTML itself; this is the app's only page.
 export function generateMetadata() {
-  return { title: Constants.expoConfig?.name }
+  return { title: Constants.expoConfig?.name, itunes: { appId: APP_STORE_ID } }
 }
 
 export default function SwirlScreen() {

@@ -1,9 +1,10 @@
 import { useThemeSettings } from '@rific/auto-paper'
 import { useUpdater } from '@rific/updater'
 import { useGuide } from '@tastic/hud/guide'
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Alert, Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { PRIVACY_URL, SUPPORT_URL } from '@/constants/links'
 import { release } from '@/constants/release'
 import { TOP_SHEET_HEADER_CLEARANCE, TOP_SHEET_RIGHT_CLEARANCE, TRIGGER_STACK_COLUMN_STEP, triggerStackLayout } from '@/constants/sheetLayout'
 import { MAX_RAINBOW_SOUP_COLORS } from '@/constants/swirlSettingsRanges'
@@ -31,6 +32,11 @@ const isWeb = Platform.OS === 'web'
 // Edge Guard is narrower still: @tastic/edge-guard's plugin only patches iOS's AppDelegate and its
 // hook no-ops everywhere else, so Android hides it too, not just web.
 const isIOS = Platform.OS === 'ios'
+
+// A page of Swirlio's own site in the browser, or its address where nothing can open it.
+const openPage = (url: string) => {
+  Linking.openURL(url).catch(() => Alert.alert("Couldn't Open the Page", url))
+}
 
 // The buttons/pickers half of the group sheet - see ControlGroupBottomSheetContent for the sliders
 // half. Split into two independently-anchored sheets (this one top, sliders bottom) that open and
@@ -383,6 +389,9 @@ export function ControlGroupTopSheetContent() {
               no web target, so useUpdater's own check() just shows an "unsupported on web" Alert
               instead of ever actually checking - nothing here for the button to do. */}
               <ActionFab icon='help-circle-outline' label='How to Play' onPress={openGuide} />
+              <ActionFab icon='lifebuoy' label='Support' onPress={() => openPage(SUPPORT_URL)} />
+              {/* A locked page, not the fleet's shield with a lock: Edge Guard's shield is in this row, and the labels are off by default. */}
+              <ActionFab icon='file-lock-outline' label='Privacy Policy' onPress={() => openPage(PRIVACY_URL)} />
               {!isWeb && <ActionFab icon={checkingForUpdate ? 'progress-download' : 'download'} label={`Update v${release.otaVersion}`} disabled={checkingForUpdate} onPress={checkForUpdate} />}
             </FabRow>
           </>

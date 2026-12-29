@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+import { PRIVACY_URL, SUPPORT_URL } from '@/constants/links'
+
 // public/*.html are served as-is at /privacy, /support and /terms (the store listings' URLs)
 const page = (name: string) => readFileSync(resolve(__dirname, '../../public', `${name}.html`), 'utf-8')
 const text = (html: string) =>
@@ -16,6 +18,12 @@ describe('site pages', () => {
     // Built from char codes so formatters can't turn the escapes back into literal dashes
     expect(body).not.toMatch(new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}]`))
     expect(body).not.toMatch(/\s-\s/)
+  })
+
+  // Settings opens these two; the policy has to be reachable inside the app (App Store guideline 5.1.1(i))
+  it("serves the pages the app's Settings links to", () => {
+    expect([PRIVACY_URL, SUPPORT_URL]).toEqual(['https://swirlio.infinitetoken.com/privacy', 'https://swirlio.infinitetoken.com/support'])
+    for (const url of [PRIVACY_URL, SUPPORT_URL]) expect(page(new URL(url).pathname.slice(1))).toContain('<html')
   })
 
   it('links the terms from the privacy and support pages, and both of them from the terms', () => {
