@@ -124,7 +124,7 @@ export default function SwirlScreen() {
 
   const { recenterEverything, resetAllSettings } = useResetActions({ activeTargets, captureExtraResetFields, pushHistory, recenterMirror, recenterPattern, resetGravityPosition, resetMirrorRotation, resetRotation, selection, setActiveTargets })
 
-  useSpeedRateWriters({ backgroundCycleRate, baseRotationRate, foregroundCycleRate, gravityParticleRate, mirrorRotationRate, mirrorRotationSign, reversed, zoomBaseDurationMs, zoomRate })
+  useSpeedRateWriters({ backgroundCycleRate, baseRotationRate, foregroundCycleRate, frozen, gravityParticleRate, mirrorRotationRate, mirrorRotationSign, reversed, zoomBaseDurationMs, zoomRate })
 
   const { alternateBackground, cycleBackgroundTwoTone, cycleSides, growForeground, growParticleColors, growParticleShapes, nextDashStyle, nextParticleShape, nextPattern, randomizeForeground, randomizeParticleColors, resetLineToSolid, reverseGravity, swapColorsWithFeedback } = useLookHotKeys({ pushHistory, selection })
 

@@ -7,10 +7,14 @@ import { MAX_BOUNCE_FRICTION } from '@/constants/swirlSettingsRanges'
 
 import { SpeedRateWriters, useRegisterSpeedRateWriters } from './speedRateBridge'
 
+const ignoreLiveSpeed = () => {}
+
 type SpeedRateTargets = {
   backgroundCycleRate: SharedValue<number>
   baseRotationRate: SharedValue<number>
   foregroundCycleRate: SharedValue<number>
+  // Paused (useEffectiveSwirlValues.ts)
+  frozen: boolean
   gravityParticleRate: SharedValue<number>
   mirrorRotationRate: SharedValue<number>
   mirrorRotationSign: SharedValue<number>
@@ -30,7 +34,12 @@ type SpeedRateTargets = {
 // on its own next pass regardless. Rotation/mirror rotation/zoom can also be set live from the
 // canvas's own outer-field drag (see useEpicenter.ts) - a separate write path straight into the real
 // settings, not this bridge, which exists purely for the sliders.
-export function useSpeedRateWriters({ backgroundCycleRate, baseRotationRate, foregroundCycleRate, gravityParticleRate, mirrorRotationRate, mirrorRotationSign, reversed, zoomBaseDurationMs, zoomRate }: SpeedRateTargets) {
+//
+// While paused, every clock but Friction's ignores its slider: the effects are holding those speeds at 0,
+// and since that 0 doesn't change as a slider moves, none of them would run again to overwrite a live
+// write, which would set the pattern going with the button still on Play. The slider still saves its
+// value, and Play's own change of speed is what starts the clock at it.
+export function useSpeedRateWriters({ backgroundCycleRate, baseRotationRate, foregroundCycleRate, frozen, gravityParticleRate, mirrorRotationRate, mirrorRotationSign, reversed, zoomBaseDurationMs, zoomRate }: SpeedRateTargets) {
   const writeRotationRateLive = useCallback(
     (speed: number) => {
       // eslint-disable-next-line react-hooks/immutability -- SharedValue, see useSwirlRotation.ts's resetRotation
@@ -91,19 +100,19 @@ export function useSpeedRateWriters({ backgroundCycleRate, baseRotationRate, for
     [gravityParticleRate]
   )
 
-  // Bundled once so useRegisterSpeedRateWriters only actually re-registers when one of the 6 individual
-  // write callbacks above changed identity, not on every unrelated SwirlScreen render - see
+  // Bundled once so useRegisterSpeedRateWriters only actually re-registers when Pause or one of the 6
+  // individual write callbacks above changed, not on every unrelated SwirlScreen render - see
   // speedRateBridge.tsx's own comment on why this is a single object rather than 6 separate params.
   const speedRateWriters = useMemo<SpeedRateWriters>(
     () => ({
-      writeRotationRate: writeRotationRateLive,
-      writeMirrorRotationRate: writeMirrorRotationRateLive,
-      writeZoomRate: writeZoomRateLive,
-      writeForegroundCycleRate: writeForegroundCycleRateLive,
-      writeBackgroundCycleRate: writeBackgroundCycleRateLive,
+      writeRotationRate: frozen ? ignoreLiveSpeed : writeRotationRateLive,
+      writeMirrorRotationRate: frozen ? ignoreLiveSpeed : writeMirrorRotationRateLive,
+      writeZoomRate: frozen ? ignoreLiveSpeed : writeZoomRateLive,
+      writeForegroundCycleRate: frozen ? ignoreLiveSpeed : writeForegroundCycleRateLive,
+      writeBackgroundCycleRate: frozen ? ignoreLiveSpeed : writeBackgroundCycleRateLive,
       writeGravityParticleRate: writeGravityParticleRateLive
     }),
-    [writeRotationRateLive, writeMirrorRotationRateLive, writeZoomRateLive, writeForegroundCycleRateLive, writeBackgroundCycleRateLive, writeGravityParticleRateLive]
+    [frozen, writeRotationRateLive, writeMirrorRotationRateLive, writeZoomRateLive, writeForegroundCycleRateLive, writeBackgroundCycleRateLive, writeGravityParticleRateLive]
   )
   useRegisterSpeedRateWriters(speedRateWriters)
 }

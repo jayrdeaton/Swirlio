@@ -13,7 +13,7 @@ An interactive kaleidoscope toy driven by touch, tilt, and gravity physics (Expo
 ```bash
 npm run lint          # expo lint .
 npm run fix            # expo lint . --fix
-npm test               # Jest (43 suites, 762 tests: 740 run, 22 skipped)
+npm test               # Jest (43 suites, 766 tests: 744 run, 22 skipped)
 npm run test:watch     # Jest --watchAll
 npm run typecheck      # tsc
 npm run verify         # lint + test + typecheck
@@ -126,7 +126,7 @@ src/
 | `useSwirlZoom.ts`, `useColorCycles.ts` | the zoom pulse and the two color cycles, with their releases |
 | `useSwirlSharedValues.ts` | the SharedValue copies of the settings the canvas reads every frame |
 | `useGravityWell.ts` | the gravity handle, tilt and the well's position; `useGravityParticleClock` is its particles' clock |
-| `useSpeedRateWriters.ts` | the sliders' live rate writes (`speedRateBridge.tsx`) |
+| `useSpeedRateWriters.ts` | the sliders' live rate writes (`speedRateBridge.tsx`), ignored while paused |
 | `useResetActions.ts`, `useRandomizeActions.ts`, `useLookHotKeys.ts` | what the buttons do: resets, rerolls, and the one-tap changes to the look |
 | `useCanvasGestures.ts` | the taps, the long press, `jsBridge` and how every gesture composes; it calls the next two |
 | `useCanvasPinch.ts`, `useCanvasTwist.ts` | the pinch (and the web's scroll wheel) and the twist, with their scale constants |

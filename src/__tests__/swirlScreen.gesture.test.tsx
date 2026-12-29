@@ -2545,6 +2545,72 @@ describe('SwirlScreen gestures', () => {
       expect(getLastSpiralProps().gravityParticleProgress.value).toBeCloseTo(before + 0.3, 5)
       expect(setBounceFriction).not.toHaveBeenCalled()
     })
+
+    // Pause zeroes these five clocks without touching a slider, and its zero never changes while a slider
+    // moves, so nothing would put a live write back: the pattern would run with the button still on Play.
+    describe('while paused', () => {
+      const togglePause = () => act(async () => getLastControlsProps().onToggleFrozen())
+      const angles = () => {
+        const { backgroundCycleProgress, foregroundCycleProgress, mirrorRotation, pulse, reversed, rotation } = getLastSpiralProps()
+        return [rotation, mirrorRotation, pulse, reversed, foregroundCycleProgress, backgroundCycleProgress].map((sharedValue) => sharedValue.value)
+      }
+      const stepSpeedClocks = () => {
+        stepBaseRotation(1000)
+        stepMirrorProgress(1000)
+        stepBasePulse(1000)
+        stepForegroundCycleProgress(1000)
+        stepBackgroundCycleProgress(1000)
+      }
+
+      it.each([3, -3])('a speed slider dragged to %d moves nothing', async (speed) => {
+        mockSettings({ mirrorLines: 4, mirrorRotationSpeed: 1 })
+        await renderScreen()
+        // Off 0 first, so a flipped mirror direction would show as a jump in its angle too
+        await act(async () => stepSpeedClocks())
+        await togglePause()
+        const before = angles()
+
+        await act(async () => {
+          const writers = getRegisteredSpeedRateWriters()
+          writers.writeRotationRate(speed)
+          writers.writeMirrorRotationRate(speed)
+          writers.writeZoomRate(speed)
+          writers.writeForegroundCycleRate(speed)
+          writers.writeBackgroundCycleRate(speed)
+          stepSpeedClocks()
+        })
+
+        expect(angles()).toEqual(before)
+      })
+
+      it('Play picks up the speed a slider was dragged to', async () => {
+        const { rerender } = await renderScreen()
+        await togglePause()
+        await act(async () => getRegisteredSpeedRateWriters().writeRotationRate(5))
+        mockSettings({ rotationSpeed: 5 })
+        await act(async () => rerender(<SwirlScreen />))
+        const before = getLastSpiralProps().rotation.value
+
+        await togglePause()
+        await act(async () => stepBaseRotation(1000))
+
+        // (360 / 12000) * 5 * 1000 = 150
+        expect(getLastSpiralProps().rotation.value).toBeCloseTo(before + 150, 5)
+      })
+
+      it('Friction still reaches the gravity particles, which Pause leaves running', async () => {
+        await renderScreen()
+        await togglePause()
+        const before = getLastSpiralProps().gravityParticleProgress.value
+
+        await act(async () => {
+          getRegisteredSpeedRateWriters().writeGravityParticleRate(5)
+          stepGravityParticleProgress(3500)
+        })
+
+        expect(getLastSpiralProps().gravityParticleProgress.value).toBeCloseTo(before + 0.3, 5)
+      })
+    })
   })
 
   describe('reset', () => {
