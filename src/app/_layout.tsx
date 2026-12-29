@@ -20,6 +20,7 @@ import { ControlGroupTopSheetContent } from '@/components/ControlGroupTopSheetCo
 import { EdgeGuardBridge } from '@/components/EdgeGuardBridge'
 import { GuideHost } from '@/components/GuideHost'
 import { NavigationBarBridge } from '@/components/NavigationBarBridge'
+import { WindowSafeArea } from '@/components/WindowSafeArea'
 import { MONOCHROME_BLACK, MONOCHROME_WHITE } from '@/constants/fabTheme'
 import { ControlGroupBottomSheetProvider, ControlGroupProvider, ControlGroupTopSheetProvider, useControlGroupSheetDrawer } from '@/hooks/controlGroups'
 import { SpeedRateBridgeProvider } from '@/hooks/speedRateBridge'
@@ -164,10 +165,11 @@ export default function RootLayout() {
       (preview/production builds) than over Metro during dev, where bundle eval is slow enough that
       the native frame usually already landed before first paint. */}
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <FontsGate />
-        <SwirlSettingsProvider>
-          <EdgeGuardBridge />
-          {/* Wraps AutoPaperProvider (not the reverse - see git history), rather than nested inside
+        <WindowSafeArea>
+          <FontsGate />
+          <SwirlSettingsProvider>
+            <EdgeGuardBridge />
+            {/* Wraps AutoPaperProvider (not the reverse - see git history), rather than nested inside
           it: AutoPaperProvider renders react-native-paper's own Provider internally, which mounts a
           PortalHost near its own root - react-native-paper's Portal (used by OnScreenControls' trigger
           stack while a sheet is open, and by @rific/auto-paper's own Dialog) renders its content as a
@@ -181,45 +183,46 @@ export default function RootLayout() {
           mount the host. FeedbackPressProvider itself has no dependency on AutoPaperProvider being an
           ancestor (paper is a static import, not read from AutoPaper's own context), so this reorder
           is free. */}
-          <FeedbackSoundBridge>
-            {/* statusBar={false}: RootStack sets the bar per screen instead (see its comment). */}
-            <AutoPaperProvider statusBar={false} initialValue={{ appearance: 'system', color: initialScheme === 'dark' ? MONOCHROME_WHITE : MONOCHROME_BLACK }} expoBlur={ExpoBlur}>
-              <MonochromeThemeBridge />
-              <DrawerProvider autoPaper={AutoPaper}>
-                <SwirlResetProvider>
-                  <SwirlRandomizeProvider>
-                    <ControlGroupProvider>
-                      {/* SwirlScreen (the Stack's own screen) and ControlGroupBottomSheetContent are siblings
+            <FeedbackSoundBridge>
+              {/* statusBar={false}: RootStack sets the bar per screen instead (see its comment). */}
+              <AutoPaperProvider statusBar={false} initialValue={{ appearance: 'system', color: initialScheme === 'dark' ? MONOCHROME_WHITE : MONOCHROME_BLACK }} expoBlur={ExpoBlur}>
+                <MonochromeThemeBridge />
+                <DrawerProvider autoPaper={AutoPaper}>
+                  <SwirlResetProvider>
+                    <SwirlRandomizeProvider>
+                      <ControlGroupProvider>
+                        {/* SwirlScreen (the Stack's own screen) and ControlGroupBottomSheetContent are siblings
                       here, not ancestor/descendant - see speedRateBridge.tsx's own comment for why the 6 speed
                       sliders living in the latter need this bridge to reach rate SharedValues owned by the
                       former. */}
-                      <SpeedRateBridgeProvider>
-                        {/* enabled={false} on both: these two sheets only ever open via their own trigger FABs
+                        <SpeedRateBridgeProvider>
+                          {/* enabled={false} on both: these two sheets only ever open via their own trigger FABs
                         (see OnScreenControls' openGroup) - @rific/drawer's own edge-swipe-to-open gesture isn't a
                         feature this app uses. enabled only gates DrawerEdgeSwipe itself (see createDrawer.tsx),
                         so open()/close() (and every trigger FAB that calls them) are completely unaffected; this
                         just removes the swipe gesture's own always-on 24px hit-band along the true top/bottom
                         edges, which otherwise sits above (and steals touches from) any FAB placed within it. */}
-                        {/* GuideHost also mounts the first-launch PhotosensitivityWarning, so it can hold the
+                          {/* GuideHost also mounts the first-launch PhotosensitivityWarning, so it can hold the
                         how-to-play guide back until that's cleared. Wraps both sheet providers, not just the
                         Stack: the Settings sheet's "How to Play" FAB renders inside the top sheet's own
                         provider, which would otherwise sit outside GuideProvider's context. */}
-                        <GuideHost>
-                          <ControlGroupTopSheetProvider content={<ControlGroupTopSheetContent />} enabled={false}>
-                            <ControlGroupBottomSheetProvider content={<ControlGroupBottomSheetContent />} enabled={false}>
-                              <NavigationBarBridge />
-                              <RootStack />
-                            </ControlGroupBottomSheetProvider>
-                          </ControlGroupTopSheetProvider>
-                        </GuideHost>
-                      </SpeedRateBridgeProvider>
-                    </ControlGroupProvider>
-                  </SwirlRandomizeProvider>
-                </SwirlResetProvider>
-              </DrawerProvider>
-            </AutoPaperProvider>
-          </FeedbackSoundBridge>
-        </SwirlSettingsProvider>
+                          <GuideHost>
+                            <ControlGroupTopSheetProvider content={<ControlGroupTopSheetContent />} enabled={false}>
+                              <ControlGroupBottomSheetProvider content={<ControlGroupBottomSheetContent />} enabled={false}>
+                                <NavigationBarBridge />
+                                <RootStack />
+                              </ControlGroupBottomSheetProvider>
+                            </ControlGroupTopSheetProvider>
+                          </GuideHost>
+                        </SpeedRateBridgeProvider>
+                      </ControlGroupProvider>
+                    </SwirlRandomizeProvider>
+                  </SwirlResetProvider>
+                </DrawerProvider>
+              </AutoPaperProvider>
+            </FeedbackSoundBridge>
+          </SwirlSettingsProvider>
+        </WindowSafeArea>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   )
