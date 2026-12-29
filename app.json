@@ -89,7 +89,8 @@
           "enforceContrast": false
         }
       ],
-      "@tastic/edge-guard"
+      "@tastic/edge-guard",
+      "./plugins/withOptionalFeatures"
     ],
     "runtimeVersion": {
       "policy": "fingerprint"

@@ -57,7 +57,6 @@ From the 2026-12-24 review of all eleven released apps. The review read the work
 - **`.gitignore`.** One of eleven variants across the fleet. It is a fingerprint input, so align it only alongside a native build.
 - **Gradle memory guard.** `eas.json:26` runs `:app:bundleRelease --max-workers=2` with no `--init-script ../gradle/eas.init.gradle`, and there is no `gradle/` folder. AtlasTastic, DuelTastic, HexFleet and PuckTastic have the guard.
 - **Lint rules.** The feedback-press rule is off here. See the decision below.
-- **Microphone as a required feature.** `app.json:73-77` configures expo-audio with `microphonePermission` and there is no optional-features plugin, so Google Play treats a microphone as required. Swirlio does use the mic (Audio Reactive), so keep the permission and mark the feature optional (`blockedPermissions` is at `app.json:35`). Not checked in Play Console.
 - **`react-test-renderer`.** Still a dependency here (reported).
 
 ### Decided by Jay (2026-12-27)
