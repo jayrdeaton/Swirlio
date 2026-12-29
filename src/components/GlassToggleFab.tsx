@@ -4,7 +4,7 @@ import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useTheme } from 'react-native-paper'
 
-import { fabRingStyle } from '@/constants/fabTheme'
+import { fabRingStyle, seeThroughFabMode } from '@/constants/fabTheme'
 
 import { BORDER_RADIUS_MULTIPLIER_SMALL, FAB_HEIGHT_SMALL } from './LabeledFab'
 import { resolveIcon } from './MdIcon'
@@ -70,7 +70,7 @@ export function GlassToggleFab({ icon, active, onPress, onLongPress, delayLongPr
   return (
     <View style={styles.wrapper}>
       {!active && <BlurView blur={blurEnabled} tintColor={backgroundColor} tintOpacity={tintOpacity} style={[StyleSheet.absoluteFill, backdropStyle]} />}
-      <FAB testID={testID} icon={resolveIcon(icon)} size='small' color={iconColor} style={fabStyle} onPress={onPress} onLongPress={onLongPress} delayLongPress={delayLongPress} onPressOut={onPressOut} disabled={disabled} />
+      <FAB testID={testID} icon={resolveIcon(icon)} size='small' mode={active ? 'elevated' : seeThroughFabMode()} color={iconColor} style={fabStyle} onPress={onPress} onLongPress={onLongPress} delayLongPress={delayLongPress} onPressOut={onPressOut} disabled={disabled} />
     </View>
   )
 }

@@ -1,4 +1,4 @@
-import { Canvas, FillType, Rect, Skia, SkPath, SkPoint } from '@shopify/react-native-skia'
+import { Canvas, FillType, Rect, Skia, SkPath } from '@shopify/react-native-skia'
 import { GravityWell } from '@tastic/sprites/gravity'
 import React, { ReactNode } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
@@ -14,8 +14,9 @@ import { hasPolygonSides, PatternType } from '@/constants/patterns'
 import { buildPolygonPoints } from '@/constants/polygonMath'
 import { buildStarPoints } from '@/constants/starMath'
 import { DashStyle } from '@/constants/strokeDash'
+import { useBeadAtlas } from '@/hooks/useBeadAtlas'
 import { useCyclingColor } from '@/hooks/useCyclingColor'
-import { baseShapePoints, MAX_PARTICLE_COLOR_BUCKETS } from '@/hooks/useParticleField'
+import { PatternMask, usePatternMask } from '@/hooks/usePatternMask'
 import { MAX_CROP_RADIUS, MAX_GRAVITY, MIN_CROP_RADIUS } from '@/hooks/useSwirlSettings'
 
 import { Kaleidoscope } from './KaleidoscopeCopy'
@@ -112,6 +113,24 @@ type PatternSourceProps = {
   referenceRadius: number
   // Called once per render with the active pattern's geometry, or null while the pattern is hidden.
   children: (geometry: PatternGeometry | null) => ReactNode
+}
+
+// Off everywhere for now, so every platform draws the path itself. The masks are for Android only
+// (there Skia fills every stroked path into a mask on the CPU each frame, see usePatternMask): turn
+// them on with Platform.OS === 'android' once their memory is settled (TODO.md, Android performance).
+const PATTERN_MASKS = false
+
+type PatternMaskSourceProps = {
+  geometry: PatternGeometry | null
+  cropClip: SharedValue<SkPath>
+  children: (mask: PatternMask) => ReactNode
+}
+
+// Makes the pattern's mask once, outside the kaleidoscope, so every copy (on the web) or fold draws
+// the same one, the way PatternSource hands every copy the same geometry.
+function PatternMaskSource({ geometry, cropClip, children }: PatternMaskSourceProps) {
+  const mask = usePatternMask(geometry, cropClip, PATTERN_MASKS)
+  return children(mask)
 }
 
 // Mounts whichever pattern component is active and hands its geometry to `children`. A hidden pattern
@@ -272,7 +291,7 @@ export type SpiralProps = {
   // Plain physics numbers from useParticleField.ts (called in index.tsx, not here - see that hook's
   // own top comment for why: it owns live gestures that need composing into index.tsx's own
   // composedGesture, and deliberately has no Skia dependency of its own). This component is where
-  // those numbers actually turn into particleBucketPaths below - the one place in the render tree
+  // those numbers actually turn into the beads' Atlas (useBeadAtlas, below) - the one place in the render tree
   // already proven safe to import Skia directly (see SpiralHost.web.tsx's own lazy-loading, which
   // protects this whole file on web).
   //
@@ -308,8 +327,7 @@ export type SpiralProps = {
   particleBorderColors: string[]
   // Flat px width, direct from settings (see useSwirlSettings.tsx's own particleBorderWidth comment) -
   // no per-size scaling computed here anymore now that this is a user-facing slider. 0 (its own
-  // minimum) means no border at all - see particleBucketPaths' own buildBorders comment for where that
-  // skips the whole border-geometry pass.
+  // minimum) means no border at all: useBeadAtlas then draws no outline sprites.
   particleBorderWidth: SharedValue<number>
 }
 
@@ -492,97 +510,10 @@ export const Spiral = React.memo(function Spiral({ pattern, patternVisible, fore
   // actually changes frame to frame.
   const particleTransform = useDerivedValue(() => translateRotateMatrix(centerX, centerY, 0))
 
-  // One merged Skia Path per color bucket - fill AND border alike, see buildBorders below - rebuilt
-  // fresh every frame the particle simulation actually runs. See useParticleField.ts's own top comment
-  // for why that hook stops at plain physics numbers (particlePositionX/Y/particleColorIndex) and this
-  // component, not that hook, is what turns them into real Skia geometry: this is the one place in the
-  // render tree already proven safe to import Skia directly on web (see SpiralHost.web.tsx's own
-  // lazy-loading). Depends on particleFrameTick, not particlePositionX/Y themselves - those are
-  // mutated in place every frame by the simulation (never reassigned), which on its own would never
-  // notify this useDerivedValue to re-run; the tick is a genuine reassignment that exists purely to
-  // force this to re-read the mutated arrays each frame, the same "compute once, share across every
-  // copy" convention every other pattern's own geometry (see PatternGeometry's own comment) already
-  // follows - a single shared base shape point list per frame (baseShapePoints), translated per
-  // particle, rather than each of up to 12 copies' BeadLayer rebuilding its own copy of this same
-  // work.
-  const particleBucketPaths = useDerivedValue(() => {
-    // the dependency described above; the tick's own value is never otherwise needed.
-    // useDerivedValue tracks dependencies by which SharedValues get .value read during this
-    // function; discarding the read result is the standard Reanimated idiom for "recompute on X
-    // changing" alone.
-    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-    particleFrameTick.value
-
-    const count = Math.min(Math.round(particleCount.value), particlePositionX.value.length)
-    const size = particleSize.value
-    // Piggybacks on the pattern's own sides prop (already in scope above - see cropClip's own use of
-    // it) rather than a dedicated particleSides field - see useSwirlSettings.tsx's own particleShapes
-    // comment for why beads share this exact live value with whatever pattern is currently active.
-    const sidesValue = sides.value
-
-    // One base point list - and one correctly-sized scratch buffer to translate it into, per particle,
-    // without allocating fresh - per ENABLED shape, not one shared global list the way this used to
-    // work back when particleShape was a single value. shapeBucket below resolves each particle's own
-    // fixed shapeIndex against effectiveShapeCount the exact same way colorBucket already resolves
-    // colorIndex against effectiveBucketCount - see particleShapeIndex's own comment in
-    // useParticleField.ts. A per-shape scratch array (not one shared across every shape) matters here
-    // specifically: reusing a single buffer sized for the largest enabled shape would leave stale
-    // leftover points past a smaller shape's own length when passed whole to addPoly, which only ever
-    // reads exactly the array it's handed, not some separately-tracked "how many of these are real"
-    // count.
-    const effectiveShapeCount = Math.max(1, Math.min(Math.round(particleShapeCount.value), particleShapes.length))
-    const shapePointsByBucket: SkPoint[][] = []
-    const scratchByBucket: SkPoint[][] = []
-    for (let s = 0; s < effectiveShapeCount; s++) {
-      const shapeName = particleShapes[s]
-      const points = shapeName === 'circle' ? [] : baseShapePoints(shapeName, sidesValue, size)
-      shapePointsByBucket.push(points)
-      scratchByBucket.push(points.length > 0 ? new Array(points.length) : [])
-    }
-
-    const effectiveBucketCount = Math.max(1, Math.min(Math.round(particleColorCount.value), MAX_PARTICLE_COLOR_BUCKETS))
-    const fillBuilders = Array.from({ length: MAX_PARTICLE_COLOR_BUCKETS }, () => Skia.PathBuilder.Make())
-
-    // Skipped entirely at width 0 (see useSwirlSettings.tsx's own particleBorderWidth comment for why
-    // that's this feature's own off switch) - "nothing to draw, nothing to pay for", the same
-    // reasoning particlesActive/particleBucketPaths' own null case already uses elsewhere: no point
-    // building a second full set of merged border paths (bucketed independently from fill - see
-    // useParticleField.ts's own borderColorIndex comment for why it can't just reuse the fill bucket)
-    // when BeadLayer is about to draw them at zero width anyway.
-    const buildBorders = particleBorderWidth.value > 0
-    const effectiveBorderBucketCount = buildBorders ? Math.max(1, Math.min(Math.round(particleBorderColorCount.value), MAX_PARTICLE_COLOR_BUCKETS)) : 0
-    const borderBuilders = buildBorders ? Array.from({ length: MAX_PARTICLE_COLOR_BUCKETS }, () => Skia.PathBuilder.Make()) : []
-
-    const px = particlePositionX.value
-    const py = particlePositionY.value
-    const ci = particleColorIndex.value
-    const si = particleShapeIndex.value
-    const bi = particleBorderColorIndex.value
-
-    for (let i = 0; i < count; i++) {
-      const colorBucket = ci[i] % effectiveBucketCount
-      const shapeBucket = si[i] % effectiveShapeCount
-      const points = shapePointsByBucket[shapeBucket]
-      if (points.length > 0) {
-        const scratch = scratchByBucket[shapeBucket]
-        for (let j = 0; j < points.length; j++) {
-          scratch[j] = { x: points[j].x + px[i], y: points[j].y + py[i] }
-        }
-        fillBuilders[colorBucket].addPoly(scratch, true)
-        // Same positioned points, added to a second, independently-bucketed builder - a border traces
-        // the exact same outline as its own bead's fill, just possibly landing in a different merged
-        // Path because its own color bucket is unrelated to the fill's (see borderColorIndex's own
-        // comment). addPoly copies these points into the path immediately, so reusing/mutating scratch
-        // for fill and border here, before moving on to the next particle, is safe.
-        if (buildBorders) borderBuilders[bi[i] % effectiveBorderBucketCount].addPoly(scratch, true)
-      } else {
-        fillBuilders[colorBucket].addCircle(px[i], py[i], size)
-        if (buildBorders) borderBuilders[bi[i] % effectiveBorderBucketCount].addCircle(px[i], py[i], size)
-      }
-    }
-
-    return { fill: fillBuilders.map((builder) => builder.detach()), border: borderBuilders.map((builder) => builder.detach()) }
-  })
+  // The beads as one Atlas draw (see useBeadAtlas), made once here rather than in BeadLayer: on the
+  // web BeadLayer is drawn once per kaleidoscope copy. Beads share the pattern's own live `sides`
+  // (see useSwirlSettings.tsx's own particleShapes comment).
+  const beadAtlas = useBeadAtlas({ particleCount, particleSize, sides, particleShapeCount, particleShapeIndex, particleShapes, particleColorCount, particleColorIndex, particleColors, particleBorderColorCount, particleBorderColorIndex, particleBorderColors, particleBorderWidth, particlePositionX, particlePositionY, particleFrameTick })
 
   return (
     // What actually paints the background is the plain Rect below, the very first thing drawn in the
@@ -602,15 +533,23 @@ export const Spiral = React.memo(function Spiral({ pattern, patternVisible, fore
         pattern is hidden. */}
         <PatternSource pattern={pattern} visible={patternVisible} radius={radius} pulse={pulse} tightness={tightness} sides={sides} reversed={reversed} strokeWidth={strokeWidth} dashStyle={dashStyle} fixedSpacing={fixedSpacing} referenceRadius={referenceRadius}>
           {(geometry) => (
-            <Kaleidoscope mirrorLines={mirrorLines} mirrorAlternateColors={mirrorAlternateColors} mirrorGap={mirrorGap} mirrorRotation={mirrorRotation} mirrorOriginX={mirrorOriginX} mirrorOriginY={mirrorOriginY} foreground={foreground} background={background}>
-              {({ strokeColor }) => (
-                <>
-                  {geometry && <PatternLayer innerTransform={innerTransform} cropClip={cropClip} geometry={geometry} strokeColor={strokeColor} />}
-                  {/* After the pattern, so beads sit on top of it. */}
-                  {particlesActive && <BeadLayer particleTransform={particleTransform} particleBucketPaths={particleBucketPaths} particleBorderWidth={particleBorderWidth} particleColors={particleColors} particleBorderColors={particleBorderColors} />}
-                </>
+            <PatternMaskSource geometry={geometry} cropClip={cropClip}>
+              {(mask) => (
+                <Kaleidoscope
+                  mirrorLines={mirrorLines}
+                  mirrorAlternateColors={mirrorAlternateColors}
+                  mirrorGap={mirrorGap}
+                  mirrorRotation={mirrorRotation}
+                  mirrorOriginX={mirrorOriginX}
+                  mirrorOriginY={mirrorOriginY}
+                  foreground={foreground}
+                  background={background}
+                  pattern={geometry && ((strokeColor) => <PatternLayer innerTransform={innerTransform} cropClip={cropClip} geometry={geometry} strokeColor={strokeColor} mask={mask} />)}
+                  // Drawn after the pattern, so beads sit on top of it.
+                  beads={particlesActive ? <BeadLayer particleTransform={particleTransform} beadAtlas={beadAtlas} /> : null}
+                />
               )}
-            </Kaleidoscope>
+            </PatternMaskSource>
           )}
         </PatternSource>
         {/* Drawn last, on top of every pattern copy, so it's always legible regardless of what's

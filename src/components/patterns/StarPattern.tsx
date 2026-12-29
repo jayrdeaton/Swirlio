@@ -25,7 +25,7 @@ type StarPatternProps = {
 
 // The ripple pool/path/width/dash math is shared with Flower/Polygon/Rings - see
 // useRipplePatternGeometry's own comment - this component supplies only the one thing that's actually
-// Star-specific: which shape addShape draws into the pool at each ripple's radius.
+// Star-specific: which shape (shapePoints) each ripple in the pool draws at its radius.
 export function StarPattern({ radius, pulse, tightness, sides, reversed, strokeWidth, dashStyle, fixedSpacing, referenceRadius, children }: StarPatternProps) {
   const geometry = useRipplePatternGeometry({
     radius,
@@ -38,9 +38,10 @@ export function StarPattern({ radius, pulse, tightness, sides, reversed, strokeW
     referenceRadius,
     // Reuses the same slider as Polygon's side count - the drawer labels it "Points" instead of
     // "Sides" while Star is selected, but it's the same underlying setting either way.
-    addShape: (builder, radiusAtProgress) => {
+    sides,
+    shapePoints: (radiusAtProgress, sideCount) => {
       'worklet'
-      builder.addPoly(buildStarPoints(sides.value, radiusAtProgress), true)
+      return buildStarPoints(sideCount, radiusAtProgress)
     }
   })
   return children(geometry)

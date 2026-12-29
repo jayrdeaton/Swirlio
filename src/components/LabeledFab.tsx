@@ -4,7 +4,7 @@ import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text, useTheme } from 'react-native-paper'
 
-import { disabledFabTheme, disabledIconColor, fabRingStyle } from '@/constants/fabTheme'
+import { disabledFabTheme, disabledIconColor, fabRingStyle, seeThroughFabMode } from '@/constants/fabTheme'
 import { useSwirlSettings } from '@/hooks/useSwirlSettings'
 
 import { resolveIcon } from './MdIcon'
@@ -94,7 +94,7 @@ export function LabeledFab({ icon, label, active, colorOverride, disabled = fals
     <View style={styles.column}>
       <View style={wrapperStyle}>
         {showBlurBackdrop && <BlurView blur={blurEnabled} tintColor={backgroundColor} tintOpacity={tintOpacity} style={[StyleSheet.absoluteFill, backdropStyle]} />}
-        <FAB testID={testID} size={size} icon={resolveIcon(icon)} disabled={disabled} accessibilityLabel={label} accessibilityState={{ disabled, selected: active }} color={iconColor} style={fabStyle} theme={disabledFabTheme(colors.primary)} onPress={onPress} onLongPress={onLongPress} onPressOut={onPressOut} delayLongPress={delayLongPress} />
+        <FAB testID={testID} size={size} mode={showBlurBackdrop ? seeThroughFabMode() : 'elevated'} icon={resolveIcon(icon)} disabled={disabled} accessibilityLabel={label} accessibilityState={{ disabled, selected: active }} color={iconColor} style={fabStyle} theme={disabledFabTheme(colors.primary)} onPress={onPress} onLongPress={onLongPress} onPressOut={onPressOut} delayLongPress={delayLongPress} />
       </View>
       {/* One word per line via an explicit break, rather than letting a long caption wrap on its
       own: a browser sizes an auto-width block to its max-width whenever IT has to wrap the text

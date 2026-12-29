@@ -1,3 +1,5 @@
+import { Platform } from 'react-native'
+
 import { hexToRgb } from '@/constants/colorBlend'
 
 // react-native-paper's stock disabled-FAB colors come from the theme's neutral surface palette,
@@ -34,6 +36,17 @@ export const VISIBLE_HAIRLINE_WIDTH = 1
 // is centered by construction.
 export function fabRingStyle(color: string) {
   return { outlineColor: color, outlineOffset: -VISIBLE_HAIRLINE_WIDTH, outlineStyle: 'solid' as const, outlineWidth: VISIBLE_HAIRLINE_WIDTH }
+}
+
+// paper's FAB `mode` for a FAB whose own fill is see-through: an off toggle (LabeledFab,
+// GlassToggleFab) letting its blur backdrop show. paper elevates every FAB (MD3 level 3, an Android
+// elevation of 9), and Android draws an elevated view's shadow under the whole view, so through a
+// transparent fill it showed as a grey wash with hard-edged white squares around the icon: the white
+// squares Jay saw in every off toggle on Android in light mode (2026-11-16). An opaque fill covers its
+// own shadow, and iOS shadows a see-through view only around what it draws (the ring and the icon),
+// so only Android goes flat.
+export function seeThroughFabMode(os: typeof Platform.OS = Platform.OS): 'elevated' | 'flat' {
+  return os === 'android' ? 'flat' : 'elevated'
 }
 
 // How strongly a toggle FAB's inactive-state tint covers the BlurView backdrop it's layered over

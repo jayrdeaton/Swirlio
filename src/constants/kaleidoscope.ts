@@ -265,3 +265,69 @@ export function farthestCornerDistance(x: number, y: number, width: number, heig
   'worklet'
   return Math.max(Math.hypot(x, y), Math.hypot(width - x, y), Math.hypot(x, height - y), Math.hypot(width - x, height - y))
 }
+
+type FoldPoint = { x: number; y: number }
+
+// The part of `polygon` on the left of the line through (ox, oy) along (dx, dy), with y pointing
+// down (Sutherland-Hodgman, one edge).
+function clipToHalfPlane(polygon: FoldPoint[], ox: number, oy: number, dx: number, dy: number): FoldPoint[] {
+  'worklet'
+  const out: FoldPoint[] = []
+  for (let k = 0; k < polygon.length; k++) {
+    const a = polygon[k]
+    const b = polygon[(k + 1) % polygon.length]
+    const sa = dx * (a.y - oy) - dy * (a.x - ox)
+    const sb = dx * (b.y - oy) - dy * (b.x - ox)
+    if (sa >= 0) out.push(a)
+    if (sa >= 0 !== sb >= 0) {
+      const t = sa / (sa - sb)
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+    }
+  }
+  return out
+}
+
+export type FoldBounds = { x: number; y: number; width: number; height: number }
+
+// What the one-pass kaleidoscope (KaleidoscopeFold) reads from its source: every wedge's share of
+// the window, carried back into the first wedge (copy 0, the one drawn as is), as a bounding box in
+// window points. Often reaches past the window's edges: with the mirror anchor near a corner, the
+// first wedge's content that the far wedges show lies off screen. Padded by `margin` so the edge
+// pixels sample real content. `rotationDeg` is the kaleidoscope's own spin (mirrorRotation).
+export function foldSourceBounds(width: number, height: number, originX: number, originY: number, rotationDeg: number, wedgeAngleDeg: number, copyCount: number, margin: number): FoldBounds {
+  'worklet'
+  const screen: FoldPoint[] = [
+    { x: 0, y: 0 },
+    { x: width, y: 0 },
+    { x: width, y: height },
+    { x: 0, y: height }
+  ]
+  let minX = originX
+  let minY = originY
+  let maxX = originX
+  let maxY = originY
+  const rotation = (rotationDeg * Math.PI) / 180
+  const wedge = (wedgeAngleDeg * Math.PI) / 180
+  for (let i = 0; i < copyCount; i++) {
+    const start = rotation + i * wedge
+    const end = start + wedge
+    let piece = clipToHalfPlane(screen, originX, originY, Math.cos(start), Math.sin(start))
+    piece = clipToHalfPlane(piece, originX, originY, -Math.cos(end), -Math.sin(end))
+    for (const p of piece) {
+      const dx = p.x - originX
+      const dy = p.y - originY
+      const r = Math.hypot(dx, dy)
+      const phi = Math.atan2(dy, dx) - start
+      // Copy i's own content transform undone (see wedgeContentTransform): a turn back for a direct
+      // copy, the reflection again for a mirrored one.
+      const source = (i % 2 === 1 ? wedge - phi : phi) + rotation
+      const x = originX + r * Math.cos(source)
+      const y = originY + r * Math.sin(source)
+      minX = Math.min(minX, x)
+      minY = Math.min(minY, y)
+      maxX = Math.max(maxX, x)
+      maxY = Math.max(maxY, y)
+    }
+  }
+  return { x: minX - margin, y: minY - margin, width: maxX - minX + 2 * margin, height: maxY - minY + 2 * margin }
+}

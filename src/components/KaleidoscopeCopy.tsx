@@ -1,8 +1,11 @@
 import { Group, Rect } from '@shopify/react-native-skia'
 import { ReactNode } from 'react'
+import { Platform } from 'react-native'
 import { SharedValue, useDerivedValue } from 'react-native-reanimated'
 
 import { AffineMatrix, copyCountForMirrorLines, rotationMatrix, wedgeAngleDegrees, wedgeClipPath, wedgeContentTransform } from '@/constants/kaleidoscope'
+
+import { KaleidoscopeFold } from './KaleidoscopeFold'
 
 // Each kaleidoscope copy's own clip wedge needs a region generously larger than any radius the
 // epicenter/window combination could ever produce, so a wedge's straight edges never fall short of
@@ -112,13 +115,6 @@ function KaleidoscopeCopy({ copyIndex, wedgeAngleDeg, mirrorGap, active, mirrorO
   )
 }
 
-// What Kaleidoscope hands each copy's layers: the only per-copy input any layer needs today.
-export type KaleidoscopeCopyInfo = {
-  // Foreground normally; background on every other copy while mirrorAlternateColors is on, where the
-  // copy's own backgroundFill takes the foreground instead - see the checkerboard comment below.
-  strokeColor: SharedValue<string>
-}
-
 type KaleidoscopeProps = {
   // 0 is the one case with no wedges to speak of (see wedgeAngleDegrees/copyCountForMirrorLines) - a
   // single, unmirrored copy, kept out of the wedge-transform machinery entirely rather than letting it
@@ -134,15 +130,21 @@ type KaleidoscopeProps = {
   mirrorOriginY: SharedValue<number>
   foreground: SharedValue<string>
   background: SharedValue<string>
-  // Called once per copy, per render, with that copy's own KaleidoscopeCopyInfo; whatever it returns
-  // is drawn inside that copy's wedge. A render function rather than plain children because
-  // alternate colors swap the pattern's stroke color per copy.
-  children: (copy: KaleidoscopeCopyInfo) => ReactNode
+  // The pattern's layer, drawn with the stroke color it's handed: the foreground, or the background
+  // in a mirrored wedge while mirrorAlternateColors is on. Null while the pattern is hidden.
+  pattern: ((strokeColor: SharedValue<string>) => ReactNode) | null
+  // Drawn over the pattern in every wedge, colors untouched. Null without beads.
+  beads: ReactNode
 }
 
+// The one-pass fold reads its source through image filters React Native Skia's web build doesn't
+// have (MakeRuntimeShaderWithChildren, MakeCrop throw there), so the web keeps drawing each copy.
+const FOLDS = Platform.OS !== 'web'
+
 // The whole kaleidoscope: every copy, spun together as one rigid unit around the mirror anchor, each
-// copy drawing the same stack of layers (see Spiral.tsx) inside its own wedge.
-export function Kaleidoscope({ mirrorLines, mirrorAlternateColors, mirrorGap, mirrorRotation, mirrorOriginX, mirrorOriginY, foreground, background, children }: KaleidoscopeProps) {
+// copy drawing the pattern and then the beads inside its own wedge. On iOS and Android that's one
+// fold of the first wedge (KaleidoscopeFold); on the web, a KaleidoscopeCopy per wedge.
+export function Kaleidoscope({ mirrorLines, mirrorAlternateColors, mirrorGap, mirrorRotation, mirrorOriginX, mirrorOriginY, foreground, background, pattern, beads }: KaleidoscopeProps) {
   // Pivots on mirrorOriginX/Y (the wedge boundaries' own anchor), not originX/Y (the pattern
   // content's) - spinning the wedges around a point that isn't itself their own anchor would swing
   // the boundaries in a circle around it every frame instead of turning them in place.
@@ -157,6 +159,33 @@ export function Kaleidoscope({ mirrorLines, mirrorAlternateColors, mirrorGap, mi
   // copyIndex parity is always a valid checkerboard here, never an odd-one-out.
   const alternatingActive = active && mirrorAlternateColors
 
+  if (active && FOLDS) {
+    const fold = { wedgeAngleDeg, copyCount, mirrorGap, mirrorRotation, mirrorOriginX, mirrorOriginY, kaleidoscopeMatrix, foreground, background }
+    // Alternate colors recolor the pattern's mirrored wedges, so the beads go through a fold of
+    // their own that leaves them alone. The pattern's fold stays even with the pattern hidden: it
+    // still fills the mirrored wedges with the foreground, as the copies' backgroundFill did.
+    if (alternatingActive) {
+      return (
+        <>
+          <KaleidoscopeFold {...fold} alternate>
+            {pattern?.(foreground)}
+          </KaleidoscopeFold>
+          {beads ? (
+            <KaleidoscopeFold {...fold} alternate={false}>
+              {beads}
+            </KaleidoscopeFold>
+          ) : null}
+        </>
+      )
+    }
+    return (
+      <KaleidoscopeFold {...fold} alternate={false}>
+        {pattern?.(foreground)}
+        {beads}
+      </KaleidoscopeFold>
+    )
+  }
+
   return (
     <Group matrix={kaleidoscopeMatrix}>
       {Array.from({ length: copyCount }, (_, copyIndex) => {
@@ -166,7 +195,8 @@ export function Kaleidoscope({ mirrorLines, mirrorAlternateColors, mirrorGap, mi
         const isAlternate = alternatingActive && copyIndex % 2 === 1
         return (
           <KaleidoscopeCopy key={copyIndex} copyIndex={copyIndex} wedgeAngleDeg={wedgeAngleDeg} mirrorGap={mirrorGap} active={active} mirrorOriginX={mirrorOriginX} mirrorOriginY={mirrorOriginY} backgroundFill={alternatingActive ? (isAlternate ? foreground : background) : null}>
-            {children({ strokeColor: isAlternate ? background : foreground })}
+            {pattern?.(isAlternate ? background : foreground)}
+            {beads}
           </KaleidoscopeCopy>
         )
       })}

@@ -19,6 +19,7 @@ import { ControlGroupBottomSheetContent } from '@/components/ControlGroupBottomS
 import { ControlGroupTopSheetContent } from '@/components/ControlGroupTopSheetContent'
 import { EdgeGuardBridge } from '@/components/EdgeGuardBridge'
 import { GuideHost } from '@/components/GuideHost'
+import { NavigationBarBridge } from '@/components/NavigationBarBridge'
 import { MONOCHROME_BLACK, MONOCHROME_WHITE } from '@/constants/fabTheme'
 import { ControlGroupBottomSheetProvider, ControlGroupProvider, ControlGroupTopSheetProvider, useControlGroupSheetDrawer } from '@/hooks/controlGroups'
 import { SpeedRateBridgeProvider } from '@/hooks/speedRateBridge'
@@ -67,9 +68,10 @@ function MonochromeThemeBridge() {
 // historically been loaded lazily on first use, letting the splash hide before the font is ready and
 // icons pop in blank-then-glyph a moment later. Rendered outside SwirlSettingsProvider (nothing here
 // depends on it) so the font load can run in parallel with settings hydration rather than after it.
+// A font that fails opens the gate too: missing icons, rather than a splash that never leaves.
 function FontsGate() {
-  const [fontsLoaded] = useFonts(MaterialCommunityIcons.font)
-  useReady('fonts', fontsLoaded)
+  const [fontsLoaded, fontsError] = useFonts(MaterialCommunityIcons.font)
+  useReady('fonts', fontsLoaded || fontsError !== null)
   return null
 }
 
@@ -205,6 +207,7 @@ export default function RootLayout() {
                         <GuideHost>
                           <ControlGroupTopSheetProvider content={<ControlGroupTopSheetContent />} enabled={false}>
                             <ControlGroupBottomSheetProvider content={<ControlGroupBottomSheetContent />} enabled={false}>
+                              <NavigationBarBridge />
                               <RootStack />
                             </ControlGroupBottomSheetProvider>
                           </ControlGroupTopSheetProvider>

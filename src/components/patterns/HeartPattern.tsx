@@ -36,9 +36,9 @@ export function HeartPattern({ radius, pulse, tightness, reversed, strokeWidth, 
     dashStyle,
     fixedSpacing,
     referenceRadius,
-    addShape: (builder, radiusAtProgress) => {
+    shapePoints: (radiusAtProgress) => {
       'worklet'
-      builder.addPoly(buildHeartPoints(radiusAtProgress), true)
+      return buildHeartPoints(radiusAtProgress)
     }
   })
   return children(geometry)

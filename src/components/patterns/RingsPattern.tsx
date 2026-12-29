@@ -37,10 +37,8 @@ export function RingsPattern({ radius, pulse, tightness, reversed, strokeWidth, 
     dashStyle,
     fixedSpacing,
     referenceRadius,
-    addShape: (builder, radiusAtProgress) => {
-      'worklet'
-      builder.addCircle(0, 0, radiusAtProgress)
-    }
+    // Plain circles (addCircle), no point list.
+    shapePoints: null
   })
   return children(geometry)
 }

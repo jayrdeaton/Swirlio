@@ -34,6 +34,10 @@
     "production": {
       "ios": {
         "appName": "Swirlio"
+      },
+      "android": {
+        "track": "production",
+        "releaseStatus": "draft"
       }
     },
     "preview": {}

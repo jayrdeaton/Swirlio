@@ -83,6 +83,12 @@
         }
       ],
       "expo-asset",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ],
       "@tastic/edge-guard"
     ],
     "runtimeVersion": {

@@ -25,7 +25,7 @@ type PolygonPatternProps = {
 
 // The ripple pool/path/width/dash math is shared with Flower/Rings/Star - see
 // useRipplePatternGeometry's own comment - this component supplies only the one thing that's actually
-// Polygon-specific: which shape addShape draws into the pool at each ripple's radius.
+// Polygon-specific: which shape (shapePoints) each ripple in the pool draws at its radius.
 export function PolygonPattern({ radius, pulse, tightness, sides, reversed, strokeWidth, dashStyle, fixedSpacing, referenceRadius, children }: PolygonPatternProps) {
   const geometry = useRipplePatternGeometry({
     radius,
@@ -36,9 +36,10 @@ export function PolygonPattern({ radius, pulse, tightness, sides, reversed, stro
     dashStyle,
     fixedSpacing,
     referenceRadius,
-    addShape: (builder, radiusAtProgress) => {
+    sides,
+    shapePoints: (radiusAtProgress, sideCount) => {
       'worklet'
-      builder.addPoly(buildPolygonPoints(sides.value, radiusAtProgress), true)
+      return buildPolygonPoints(sideCount, radiusAtProgress)
     }
   })
   return children(geometry)

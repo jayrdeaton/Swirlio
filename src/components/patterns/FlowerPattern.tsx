@@ -25,7 +25,7 @@ type FlowerPatternProps = {
 
 // The ripple pool/path/width/dash math is shared with Polygon/Rings/Star - see
 // useRipplePatternGeometry's own comment - this component supplies only the one thing that's actually
-// Flower-specific: which shape addShape draws into the pool at each ripple's radius.
+// Flower-specific: which shape (shapePoints) each ripple in the pool draws at its radius.
 export function FlowerPattern({ radius, pulse, tightness, sides, reversed, strokeWidth, dashStyle, fixedSpacing, referenceRadius, children }: FlowerPatternProps) {
   const geometry = useRipplePatternGeometry({
     radius,
@@ -38,9 +38,10 @@ export function FlowerPattern({ radius, pulse, tightness, sides, reversed, strok
     referenceRadius,
     // Reuses the same slider as Polygon's side count and Star's point count - the drawer labels it
     // "Petals" while Flower is selected, but it's the same underlying setting either way.
-    addShape: (builder, radiusAtProgress) => {
+    sides,
+    shapePoints: (radiusAtProgress, sideCount) => {
       'worklet'
-      builder.addPoly(buildFlowerPoints(sides.value, radiusAtProgress), true)
+      return buildFlowerPoints(sideCount, radiusAtProgress)
     }
   })
   return children(geometry)

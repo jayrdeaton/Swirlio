@@ -64,3 +64,10 @@ if (typeof process !== 'undefined' && process && process.on) {
   process.on('unhandledRejection', handleUnhandledRejection)
   process.on('uncaughtException', handleUncaughtException)
 }
+
+// The splash gates without their ceiling (hooks/splashGate's ceilingMs): a suite that never finishes launching the app would
+// leave its timer running, to warn after the tests are done.
+jest.mock('@rific/splash-gate', () => {
+  const actual = jest.requireActual('@rific/splash-gate')
+  return { ...actual, createGate: (gates) => actual.createGate(gates) }
+})

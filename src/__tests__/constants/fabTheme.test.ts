@@ -1,4 +1,4 @@
-import { contrastColor, disabledFabTheme, disabledOnCanvasFabTheme, fabRingStyle, MONOCHROME_BLACK, MONOCHROME_WHITE, toggleFabBackgroundColor, toggleFabIconColor, withAlpha } from '@/constants/fabTheme'
+import { contrastColor, disabledFabTheme, disabledOnCanvasFabTheme, fabRingStyle, MONOCHROME_BLACK, MONOCHROME_WHITE, seeThroughFabMode, toggleFabBackgroundColor, toggleFabIconColor, withAlpha } from '@/constants/fabTheme'
 
 describe('withAlpha', () => {
   it('converts a hex color to an rgba string at the given alpha', () => {
@@ -75,5 +75,16 @@ describe('fabRingStyle', () => {
     const ring = fabRingStyle('#000000')
     expect(ring).toEqual({ outlineColor: '#000000', outlineOffset: -1, outlineStyle: 'solid', outlineWidth: 1 })
     expect(Object.keys(ring).some((key) => key.startsWith('border') || key.startsWith('padding'))).toBe(false)
+  })
+})
+
+describe('seeThroughFabMode', () => {
+  it('flattens a see-through FAB on Android, where its own elevation shadow shows through the fill', () => {
+    expect(seeThroughFabMode('android')).toBe('flat')
+  })
+
+  it('keeps it elevated on iOS and web, which shadow only the ring and the icon', () => {
+    expect(seeThroughFabMode('ios')).toBe('elevated')
+    expect(seeThroughFabMode('web')).toBe('elevated')
   })
 })

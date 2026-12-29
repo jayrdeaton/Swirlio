@@ -1,4 +1,4 @@
-import { copyCountForMirrorLines, farthestCornerDistance, inverseWedgeVector, mirrorLinesFromSigned, reflectionMatrix, rotationMatrix, signedMirrorLines, wedgeAngleDegrees, wedgeClipPath, wedgeContentTransform, wedgeIndexAtPoint, wedgePath, wedgeVector } from '@/constants/kaleidoscope'
+import { copyCountForMirrorLines, farthestCornerDistance, foldSourceBounds, inverseWedgeVector, mirrorLinesFromSigned, reflectionMatrix, rotationMatrix, signedMirrorLines, wedgeAngleDegrees, wedgeClipPath, wedgeContentTransform, wedgeIndexAtPoint, wedgePath, wedgeVector } from '@/constants/kaleidoscope'
 
 describe('copyCountForMirrorLines', () => {
   it('is 1 at 0 lines (unmirrored), and 2x lines otherwise', () => {
@@ -288,5 +288,41 @@ describe('farthestCornerDistance', () => {
 
   it('is symmetric - the furthest corner from a point near any single corner is always the opposite one', () => {
     expect(farthestCornerDistance(95, 5, 100, 100)).toBeCloseTo(Math.hypot(95, 95))
+  })
+})
+
+describe('foldSourceBounds', () => {
+  const expectBounds = (actual: { x: number; y: number; width: number; height: number }, expected: { x: number; y: number; width: number; height: number }) => {
+    expect(actual.x).toBeCloseTo(expected.x)
+    expect(actual.y).toBeCloseTo(expected.y)
+    expect(actual.width).toBeCloseTo(expected.width)
+    expect(actual.height).toBeCloseTo(expected.height)
+  }
+
+  it('is the first wedge alone when the other wedge only mirrors it', () => {
+    // One mirror line through the middle: the lower half is drawn, the upper half reflects it.
+    expectBounds(foldSourceBounds(100, 200, 50, 100, 0, 180, 2, 0), { x: 0, y: 100, width: 100, height: 100 })
+  })
+
+  it('is the whole window when the anchor sits in a corner and the first wedge covers it', () => {
+    expectBounds(foldSourceBounds(100, 100, 0, 0, 0, 90, 4, 0), { x: 0, y: 0, width: 100, height: 100 })
+  })
+
+  it('reaches off screen when the window lies in another wedge', () => {
+    // Turned half a turn, the first wedge is above the window: everything on screen is the second
+    // wedge's reflection of it.
+    expectBounds(foldSourceBounds(100, 100, 0, 0, 180, 180, 2, 0), { x: 0, y: -100, width: 100, height: 100 })
+  })
+
+  it('covers every wedge that reaches the window', () => {
+    // Six wedges around the middle of a square. The corners at 45 and 315 degrees come back at 45,
+    // the ones at 135 and 225 at 15, so the source reaches the corners' distance along 15 degrees,
+    // past anything the first wedge's own share of the window (out to 45 degrees) reaches.
+    const corner = Math.hypot(50, 50)
+    expectBounds(foldSourceBounds(100, 100, 50, 50, 0, 60, 6, 0), { x: 50, y: 50, width: corner * Math.cos(Math.PI / 12), height: 50 })
+  })
+
+  it('pads every side by the margin', () => {
+    expectBounds(foldSourceBounds(100, 200, 50, 100, 0, 180, 2, 2), { x: -2, y: 98, width: 104, height: 104 })
   })
 })
