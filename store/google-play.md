@@ -17,11 +17,11 @@ Checked 2026-11-11 against Play Console Help and the Developer Program Policies 
 
 ## Jay's steps, in order
 
-**Where it stands (checked in Play Console 2026-12-29).** Steps 1, 2, 4's first upload and 7 are done; it has never been sent for review.
+**Where it stands (checked in Play Console 2026-12-29).** Swirlio is live on Google Play since 2026-12-29, 2:16 PM, on build `4 (1.1.1)`. Build `9 (1.1.2)` was sent for review the same afternoon as the update that replaces it. Steps 1 to 5 and 7 are done.
 
 - **Filled in on 2026-11-13, and read back against this file on 2026-12-29:** the store listing (all text, the icon, the feature graphic and the four phone screenshots), store settings (Entertainment, tags Art & design and Entertainment, the email and website), Data safety, and every App content declaration, with nothing under "Need attention". The content rating questionnaire is submitted, its answers not reread. 175 countries plus rest of world.
-- **Do not press "Submit 12 changes for review" yet.** One of the 12 is Production's `4 (1.1.1) Start full rollout`, a build from before the navigation bar, see-through FAB and performance fixes. Internal testing has `6 (1.1.1)`, which predates them too.
-- **What's left:** the next release's build (step 3), `eas submit -p android --profile production` (it lands in Production as a draft, below), its release notes, then check that Publishing overview's Production line names the new build and send the changes for review.
+- **Why 1.1.1 went out first:** it's a build from before the navigation bar, see-through FAB and performance fixes, and it was never meant to ship. It was one of 12 changes waiting in Publishing overview when `eas submit -p android` uploaded 1.1.2 as a draft. **`eas submit` sends every waiting change to review**, not only its own build (`changesNotSentForReview` in `eas.json` is `false` unless set, and managed publishing was off), and Google approved it ten minutes later. So before any `eas submit`, open Publishing overview and check that nothing old is waiting there.
+- **What's left:** check that 1.1.2 (build 9) was approved and is the live version. It wasn't confirmed on a phone before it was sent.
 - **The short description lost "No ads." (2026-12-29, Jay's yes),** saved in Play Console: Play warned that the app "may not be promoted on Google Play" for "keywords that indicate price or promotion", and the warning went once the new text was saved. The full description still says there are no ads. The listing's AI asset declaration is on "Don't label assets", as it was.
 
 1. **Create the app** (Play Console, Create app): app name `Swirlio`, default language English (United States), **App** (not Game: there's nothing to win, as on the App Store), **Free** (a free app can't be made paid later), the package name `com.infinitetoken.swirlio` (paste it, don't type it: Play ties it to the app for good and refuses any bundle with another one; Lumber's first app had to be deleted and made again on 2026-11-13 over a dropped letter), and the declarations (Developer Program Policies, US export laws).
@@ -32,7 +32,7 @@ Checked 2026-11-11 against Play Console Help and the Developer Program Policies 
 6. **After the first upload:** nothing. Swirlio has no sign-in or App Links, so it needs no `assetlinks.json`.
 7. **The website:** deploy it (a `v*` tag, see `.claude/CLAUDE.md`, Web and App Store) so the privacy page's failed-update sentence (added 2026-11-11) and the terms page (`/terms`, 2026-11-12) are live before review. **Done** (the `v1.1.1` tag): both checked live on 2026-11-13.
 
-Every later version, and the one that goes to the first review: `jrd ship build production`, `eas submit -p android --profile production` (to Production as a draft release since 2026-12-29: `eas.json`'s `submit.production.android` has `track: production` and `releaseStatus: draft`, as How Big's; the service account key is on EAS; not run here yet), the release notes on that draft, then send for review.
+Every later version, and the one that goes to the first review: `jrd ship build production`, `eas submit -p android --profile production` (to Production as a draft release since 2026-12-29: `eas.json`'s `submit.production.android` has `track: production` and `releaseStatus: draft`, as How Big's; the service account key is on EAS; first run 2026-12-29), the release notes on that draft, then send for review. `eas submit` also sends whatever else is waiting in Publishing overview, so look there first (see Where it stands).
 
 ## Store listing (main store listing)
 
