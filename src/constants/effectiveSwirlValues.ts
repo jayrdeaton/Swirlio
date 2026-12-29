@@ -7,15 +7,15 @@ import type { SwirlSettings } from '@/hooks/useSwirlSettings'
 // number directly. Only matters for the three rate-driven values (rotation/mirror rotation speed,
 // zoom/pulse speed, cycle speed - see BAND_STATE_THROTTLE_MS's own comment in useAudioReactive.ts),
 // each of which re-syncs a SharedValue rate from a plain-number effect on every change (see
-// index.tsx's own baseRotationRate sync effect, and useLoopingProgress). Throttling how often
+// useSwirlRotation.ts's own baseRotationRate sync effect, and useLoopingProgress). Throttling how often
 // mid/treble/loudness update already cuts that re-sync down to a few times a second, but small
 // fluctuations within the same rough "loudness bucket" would still fire it on every one of those
 // updates without this, since even a throttled reading rarely lands on the exact same float twice.
 // Snapping to a coarser grid means most consecutive readings round to the same step and change
 // nothing, so the rate only actually changes on a real, musically meaningful swing - one fewer effect
 // (and re-render) to run for no visible difference. Stroke width (bass) doesn't need this - it's a
-// live per-frame SharedValue read in index.tsx, not something that re-syncs through a React effect, so
-// raw, unquantized values are exactly what makes it track bass hits precisely.
+// live per-frame SharedValue read in useSwirlSharedValues.ts, not something that re-syncs through a
+// React effect, so raw, unquantized values are exactly what makes it track bass hits precisely.
 const AUDIO_SPEED_QUANTIZE_STEPS = 12
 function quantizeAudioSpeed(mapped: number, min: number, max: number): number {
   const stepSize = (max - min) / AUDIO_SPEED_QUANTIZE_STEPS
@@ -26,7 +26,7 @@ function quantizeAudioSpeed(mapped: number, min: number, max: number): number {
 // MAX_HOLE_RADIUS (1, a fully-hollowed-out ring with no solid center left at all). At full loudness
 // the pattern should read as "the middle is punching through," not "there's nothing left but an
 // outline" - a first-pass calibration meant to be retuned by ear/eye on a real device, the same as
-// every gesture-derived scale in index.tsx. Manual slider use (and randomize) are untouched - this
+// every gesture-derived scale in useCanvasPinch.ts. Manual slider use (and randomize) are untouched - this
 // only clamps the audio-reactive mapping's own ceiling.
 const MAX_REACTIVE_HOLE_RADIUS = 0.5
 // Same idea as MAX_REACTIVE_HOLE_RADIUS above, for the mirror gap - deliberately short of
@@ -58,9 +58,10 @@ export type EffectiveSwirlValues = {
 //  - treble: rotation speed, and (via negation, see effectiveMirrorRotationSpeed) mirror rotation
 //    speed - already a matched pair, the mirror has never had an independent speed of its own.
 //  - mid: zoom/pulse speed, and tightness (see effectiveTightness below) - already coupled in
-//    pulse's own duration formula in index.tsx, so driving both from the same band keeps that
+//    pulse's own duration formula in useSwirlZoom.ts, so driving both from the same band keeps that
 //    formula internally consistent instead of only half of it reacting.
-//  - bass: stroke width, and polygon/star/flower side count (see index.tsx's own reactiveStrokeWidth/
+//  - bass: stroke width, and polygon/star/flower side count (see useSwirlSharedValues.ts's own
+// reactiveStrokeWidth/
 //    reactiveSides) - "thickness and complexity," both live/unthrottled since neither one feeds into
 //    any duration math the way tightness does, so neither is computed here at all.
 // loudness (not itself one of the three bands an FFT would call a "frequency" one, but the overall
@@ -71,14 +72,15 @@ export type EffectiveSwirlValues = {
 export function computeEffectiveSwirlValues(settings: SwirlSettings, audioRotationReversed: boolean, treble: number, mid: number, loudness: number): EffectiveSwirlValues {
   const audioReactiveEnabled = settings.audioReactiveEnabled
   // audioRotationReversed only ever flips this one band's sign - treble's own mapAudioBand output is
-  // always non-negative, so without it there'd be nothing for index.tsx's own stopAndSnapGesture to act
-  // on while the mic is driving rotation instead of the rotationSpeed setting. Quantized first, then
-  // signed, so the sign flip itself never lands mid-step and isn't part of what gets quantized.
+  // always non-negative, so without it there'd be nothing for useCanvasGestures.ts's own
+  // stopAndSnapGesture to act on while the mic is driving rotation instead of the rotationSpeed setting.
+  // Quantized first, then signed, so the sign flip itself never lands mid-step and isn't part of what
+  // gets quantized.
   const effectiveRotationSpeed = audioReactiveEnabled ? (audioRotationReversed ? -1 : 1) * quantizeAudioSpeed(mapAudioBand(treble, 0, MAX_ROTATION_SPEED), 0, MAX_ROTATION_SPEED) : settings.rotationSpeed
   const effectiveMirrorRotationSpeed = audioReactiveEnabled ? -effectiveRotationSpeed : settings.mirrorRotationSpeed
   const effectiveZoomSpeed = audioReactiveEnabled ? quantizeAudioSpeed(mapAudioBand(mid, 0, MAX_ZOOM_SPEED), 0, MAX_ZOOM_SPEED) : settings.zoomSpeed
   // Paired with zoom/pulse speed above rather than off on its own: tightness and zoom speed already
-  // feed the exact same ripple-spacing formula in index.tsx (pulse's own duration is
+  // feed the exact same ripple-spacing formula in useSwirlZoom.ts (pulse's own duration is
   // rippleModulus(rippleSpacing(..., tightness), ...) times zoom speed), so driving both from mid
   // keeps that formula internally consistent instead of only half of it reacting.
   const effectiveTightness = audioReactiveEnabled ? mapAudioBand(mid, MIN_TIGHTNESS, MAX_TIGHTNESS) : settings.tightness
@@ -98,8 +100,8 @@ export function computeEffectiveSwirlValues(settings: SwirlSettings, audioRotati
   // stop loudness's throttled-but-frequent updates from re-syncing an in-flight useLoopingProgress rate
   // on every single reading (see effectiveForegroundCycleSpeed above); cropRadius/holeRadius/mirrorGap
   // are plain point-in-time targets, not rates - nothing about a "rate" applies to them, but they still
-  // need their own explicit tween in index.tsx (see AUDIO_SHAPE_TWEEN_MS there) since, unlike a rate,
-  // nothing else is already animating them frame to frame.
+  // need their own explicit tween in useSwirlSharedValues.ts (see AUDIO_SHAPE_TWEEN_MS there) since,
+  // unlike a rate, nothing else is already animating them frame to frame.
   const effectiveCropRadius = audioReactiveEnabled ? mapAudioBand(loudness, MIN_CROP_RADIUS, MAX_CROP_RADIUS) : settings.cropRadius
   const effectiveHoleRadius = audioReactiveEnabled ? mapAudioBand(loudness, MIN_HOLE_RADIUS, MAX_REACTIVE_HOLE_RADIUS) : settings.holeRadius
   const effectiveMirrorGap = audioReactiveEnabled ? mapAudioBand(loudness, MIN_MIRROR_GAP, MAX_REACTIVE_MIRROR_GAP) : settings.mirrorGap

@@ -13,7 +13,7 @@ const RELAY_SOUND = require('../../assets/sounds/mechanical-relay.wav')
 // notification self-gate on hapticsEnabled (via HapticSettingsContext) - callers never need to
 // check the setting themselves. One hook per clip rather than a single useMechanicalSounds()
 // returning all three: the press-feedback bridge in _layout.tsx only ever needs typewriter/
-// shutter, and the bounce callback in index.tsx only ever needs relay - each call site pools
+// shutter, and the bounce callback in useCanvasFeedback.ts only ever needs relay - each call site pools
 // (and preloads) exactly the clip it plays, not all three.
 function useGatedMechanicalSound(source: number) {
   const { settings } = useSwirlSettings()

@@ -23,7 +23,7 @@ export const PATTERN_LABELS: Record<PatternType, string> = {
 // it's a mask drawn over the whole pattern group (see Spiral.tsx), which works the same regardless of
 // whether the pattern underneath is ripple-based. Rings, Polygon, Star, Flower, and Heart are ripples
 // pulsing outward instead, with no shape of their own to rotate independently - rotation applies
-// uniformly to every pattern (see the rotation effect in index.tsx), this split is purely about the
+// uniformly to every pattern (see the rotation effect in useSwirlRotation.ts), this split is purely about the
 // zoom dimension.
 export function isZoomlessPattern(pattern: PatternType): boolean {
   return pattern === 'spiral' || pattern === 'starburst'

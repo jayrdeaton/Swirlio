@@ -289,9 +289,9 @@ describe('OnScreenControls', () => {
     expect(onSelectGestureTarget).toHaveBeenCalledWith('gravity')
   })
 
-  // onReveal fires on every press, not only ones starting from hidden - it doubles as index.tsx's own
-  // idle-hide countdown reset (see that prop's own comment), which a fresh pick should restart
-  // regardless of whether the controls happened to already be visible.
+  // onReveal fires on every press, not only ones starting from hidden - it doubles as
+  // useControlsVisibility.ts's own idle-hide countdown reset (see that prop's own comment), which a
+  // fresh pick should restart regardless of whether the controls happened to already be visible.
   it('calls onReveal on every press, even when the controls were already visible', async () => {
     const onReveal = jest.fn()
     await renderControls({ visible: true, onReveal })
@@ -858,8 +858,8 @@ describe('OnScreenControls', () => {
 
     // Cycle line type's own long-press bonus - a shortcut back to the default solid line without
     // opening the Line sheet at all. Threaded through as its own prop (onResetLineToSolid, backed by
-    // index.tsx's resetLineToSolid) rather than calling setDashStyle directly the way this used to,
-    // so it can join the same undo stack every other hot key does - see index.tsx's own pushHistory.
+    // useLookHotKeys.ts's resetLineToSolid) rather than calling setDashStyle directly the way this used to,
+    // so it can join the same undo stack every other hot key does - see useLookHistory.tsx's own pushHistory.
     it('wires a long-press on Cycle line type to onResetLineToSolid, independent of onCycleLineType', async () => {
       const onCycleLineType = jest.fn()
       const onResetLineToSolid = jest.fn()
@@ -966,7 +966,7 @@ describe('OnScreenControls', () => {
       // Regression: this is the exact bug a real, physical hold in a real browser exposed that no
       // test above caught, because they all pass a single static jest.fn() for onCycleSides for the
       // whole test - a plain call-counter can't tell a stale closure from a fresh one, since it
-      // doesn't compute anything from changing state. index.tsx's own onCycleSides (cycleSides) is a
+      // doesn't compute anything from changing state. useLookHotKeys.ts's own onCycleSides (cycleSides) is a
       // useCallback keyed on settings.polygonSides, so it gets a *new* identity every single step -
       // the repeat interval has to keep calling whichever version is currently current (see
       // latestOnCycleSides's own comment), not whichever one existed at the moment onLongPress first
@@ -1060,7 +1060,7 @@ describe('OnScreenControls', () => {
       expect(screen.queryByTestId('fab-cycle-shape')).toBeNull()
 
       // Tilt control flanks left (where the old, unconditional polarity-flip button used to sit -
-      // polarity itself moved onto the gravity-targeting pinch gesture on native, see index.tsx's own
+      // polarity itself moved onto the gravity-targeting pinch gesture on native, see useCanvasPinch.ts's own
       // PINCH_SCALE_TO_GRAVITY_SCALE) and marker-visibility flanks right, the two having swapped
       // places - see OnScreenControls' own activeTargets.has('gravity') branch comment. This is
       // slotA's native branch - Platform.OS defaults to 'ios' for every test in this file except the
@@ -1306,7 +1306,7 @@ describe('OnScreenControls', () => {
     })
   })
 
-  // Empty look-history (see index.tsx's lookHistory) means there's nothing for "back" to undo to yet -
+  // Empty look-history (see useLookHistory.tsx's lookHistory) means there's nothing for "back" to undo to yet -
   // the only FAB left in this row using the disableableSmallFabWrapper/BlurView-backdrop treatment
   // now that the gestureTarget FAB is always enabled (see its own comment in OnScreenControls.tsx).
   it('disables the back FAB and backs it with a fixed grey BlurView backdrop when backDisabled is true', async () => {

@@ -228,7 +228,7 @@ export function ControlGroupBottomSheetContent() {
             anything to act on, same reasoning as Mirror gap/Mirror rotation speed in the mirror group
             above, rather than gating it behind the mode it only affects. */}
             <SettingSlider label='Mic Sensitivity' icon='microphone-plus' value={settings.micSensitivity} displayValue={`${settings.micSensitivity.toFixed(2)}x`} minimumValue={MIN_MIC_SENSITIVITY} maximumValue={MAX_MIC_SENSITIVITY} step={FREE_STEP} onChange={setMicSensitivity} />
-            {/* Drives the idle-fade timer in index.tsx, not tap-to-dismiss (see hideControls' own call
+            {/* Drives the idle-fade timer in useControlsVisibility.ts, not tap-to-dismiss (see hideControls' own call
             sites there) - this only governs how long the controls linger with zero activity before
             fading away on their own. Value is a rate (0 = never, 5 = as fast as this goes), the same
             shape as Friction in the physics group's own sheet, not a raw duration - see

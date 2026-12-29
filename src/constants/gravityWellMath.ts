@@ -31,7 +31,7 @@ export function gravityHoleRadius(gravityValue: number, maxGravity: number, minR
   return minRadius + clampedT * (maxRadius - minRadius)
 }
 
-// Friction's own contribution to GravityParticle's shared clock speed (see index.tsx's
+// Friction's own contribution to GravityParticle's shared clock speed (see useGravityWell.ts's
 // gravityParticleProgress, which adds Math.abs(gravity) on top of this) - inverted from
 // gravityHoleRadius's own shape: friction is drag, so *more* of it means a *slower* baseline, the
 // same "resists motion" relationship bounceFriction already has on the drag-released epicentre itself

@@ -25,22 +25,23 @@ const RECORDER_BUFFER_LENGTH = 4096
 // that turn those raw samples into bass/mid/treble/loudness live in constants/audioDsp.ts - pure math,
 // split out the same way every other DSP/render helper elsewhere in this app is.
 
-// mid/treble/loudness feed index.tsx's effectiveRotationSpeed/effectiveZoomSpeed/effectiveCycleSpeed,
-// which in turn re-render the whole component every time they change (they're plain numbers, not
-// SharedValues) - updating those on every single onAudioReady buffer (~11/sec) would mean that many
-// re-renders a second just from the mic. Throttling how often they're allowed to change keeps that
-// down to something reasonable while still tracking the music. bass skips this entirely (see below)
-// since it drives stroke width through a plain SharedValue read on the UI thread, never touching
-// React's render cycle at all - there's nothing there to protect from updating on every buffer.
+// mid/treble/loudness feed useEffectiveSwirlValues.ts's
+// effectiveRotationSpeed/effectiveZoomSpeed/effectiveCycleSpeed, which in turn re-render the whole
+// component every time they change (they're plain numbers, not SharedValues) - updating those on every
+// single onAudioReady buffer (~11/sec) would mean that many re-renders a second just from the mic.
+// Throttling how often they're allowed to change keeps that down to something reasonable while still
+// tracking the music. bass skips this entirely (see below) since it drives stroke width through a plain
+// SharedValue read on the UI thread, never touching React's render cycle at all - there's nothing there
+// to protect from updating on every buffer.
 const BAND_STATE_THROTTLE_MS = 150
 
 // Live microphone band energy, each 0 (silence) to 1 (loudest rmsToUnit's dB range captures): `bass`
 // as a Reanimated SharedValue (updated on every onAudioReady buffer, no throttling - see stroke
-// width's own live derived value in index.tsx), `mid`/`treble`/`loudness` as plain, throttled React
-// state (see BAND_STATE_THROTTLE_MS above for why those three specifically need throttling and bass
-// doesn't). Mic capture only starts once `enabled` is true - permission is requested at that point
-// too, not on mount, so nothing touches the microphone (or prompts for it) unless the audio-reactive
-// setting is actually turned on.
+// width's own live derived value in useSwirlSharedValues.ts), `mid`/`treble`/`loudness` as plain,
+// throttled React state (see BAND_STATE_THROTTLE_MS above for why those three specifically need
+// throttling and bass doesn't). Mic capture only starts once `enabled` is true - permission is requested
+// at that point too, not on mount, so nothing touches the microphone (or prompts for it) unless the
+// audio-reactive setting is actually turned on.
 export function useAudioReactive(enabled: boolean, sensitivity: number = 1) {
   const bass = useSharedValue(0)
   const [mid, setMid] = useState(0)

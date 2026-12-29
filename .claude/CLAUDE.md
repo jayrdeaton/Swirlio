@@ -13,7 +13,7 @@ An interactive kaleidoscope toy driven by touch, tilt, and gravity physics (Expo
 ```bash
 npm run lint          # expo lint .
 npm run fix            # expo lint . --fix
-npm test               # Jest (42 suites, 757 tests: 735 run, 22 skipped)
+npm test               # Jest (42 suites, 758 tests: 736 run, 22 skipped)
 npm run test:watch     # Jest --watchAll
 npm run typecheck      # tsc
 npm run verify         # lint + test + typecheck
@@ -111,6 +111,31 @@ src/
   __mocks__/    - manual Jest mocks for native/Expo modules
 ```
 
+### The canvas screen (2026-12-29)
+
+`SwirlScreen` (`src/app/index.tsx`) composes hooks and renders. Each piece of the screen has one owner in `src/hooks/`, and the screen passes one hook's results to the next:
+
+| File | Owns |
+|---|---|
+| `useCanvasFeedback.ts` | the haptics and the bounce sound |
+| `useAudioRotationReversed.ts` | the spin direction Audio Reactive uses, saved under its own key |
+| `useGestureTargets.ts` | the active gesture target, and an open sheet's override of it |
+| `useControlsVisibility.ts` | showing, hiding and the idle fade of the controls |
+| `useEffectiveSwirlValues.ts` | Pause (`frozen`), and the values the canvas runs on once Pause and Audio Reactive have had their say |
+| `useSwirlRotation.ts` | the pattern's and the mirror's spin: clocks, releases, resets, snapping to an angle |
+| `useSwirlZoom.ts`, `useColorCycles.ts` | the zoom pulse and the two color cycles, with their releases |
+| `useSwirlSharedValues.ts` | the SharedValue copies of the settings the canvas reads every frame |
+| `useGravityWell.ts` | the gravity handle, tilt and the well's position; `useGravityParticleClock` is its particles' clock |
+| `useSpeedRateWriters.ts` | the sliders' live rate writes (`speedRateBridge.tsx`) |
+| `useResetActions.ts`, `useRandomizeActions.ts`, `useLookHotKeys.ts` | what the buttons do: resets, rerolls, and the one-tap changes to the look |
+| `useCanvasGestures.ts` | the taps, the long press, `jsBridge` and how every gesture composes; it calls the next two |
+| `useCanvasPinch.ts`, `useCanvasTwist.ts` | the pinch (and the web's scroll wheel) and the twist, with their scale constants |
+
+The older `useEpicenter.ts` (drag and long press), `useParticleField.ts`, `useLookHistory.tsx` and `useRerollUnits.tsx` sit alongside them. `constants/swirlMotion.ts` holds the lap durations and the flick threshold more than one of them reads.
+
+- **The order of the hook calls in `index.tsx` matters.** Reanimated runs frame callbacks in the order they register, and `swirlScreen.gesture.test.tsx` finds them by index: pattern rotation, mirror rotation, zoom, foreground cycle, background cycle, gravity handle, mirror anchor, pattern epicenter, then the gravity particles. That's why `useGravityParticleClock` is a hook of its own, called after `useEpicenter`. A new clock goes last.
+- **The pinch, twist and tap worklets reach JavaScript only through `jsBridge`** (see "runOnJS leak" below). A new callback for the pinch, twist or taps is a new name in `useCanvasGestures.ts`'s bridge, never a function handed to `scheduleOnRN`.
+
 ## CI
 
 `.github/workflows/ci.yml` uses the shared reusable workflow (`infinitetoken/Workflows/.github/workflows/npm-ci.yml@v1`, defaults to `npm run verify`) - previously a hand-rolled workflow running `npm ci && npm run ci`. The `ci` npm script was renamed to `verify` to match.
@@ -126,7 +151,7 @@ Moved from SDK 57 (React Native 0.88, React 19.3, Reanimated 4.7, gesture-handle
 
 ## runOnJS leak (2026-10-18)
 
-react-native-worklets 0.13 keeps a native strong reference (a Hermes GC root) to every `runOnJS`/`scheduleOnRN` target for as long as the calling worklet's serialized copy lives. Swirlio's gestures are rebuilt bare every render, so each render made new copies pinning the component's own callbacks, and the screen could never be collected. The fix is `@rific/core` 0.5.0's `useWorkletCallback(cb)` (a key, registered at the hook top level) plus `scheduleOnRN(callWorkletCallback, key, ...args)` in the worklet: `app/index.tsx` (one `jsBridge` key dispatching by name for the pinch, rotation, tap and long-press gestures), `components/OnScreenControls.tsx` (the fan gesture), `hooks/useEpicenter.ts` (a key per callback it receives) and `hooks/useDragPointPhysics.ts` (`onBounce`). The same day every call moved from the deprecated `runOnJS` to `scheduleOnRN` from `react-native-worklets`, including one-shot animation completions (which need no key); `.runOnJS(true)` gestures are a different API and are left alone. The gestures are still built every render (no `useMemo`), which is fine now that their copies pin nothing. JS only, so it can ship in an OTA. Not verified on a device or with a heap snapshot.
+react-native-worklets 0.13 keeps a native strong reference (a Hermes GC root) to every `runOnJS`/`scheduleOnRN` target for as long as the calling worklet's serialized copy lives. Swirlio's gestures are rebuilt bare every render, so each render made new copies pinning the component's own callbacks, and the screen could never be collected. The fix is `@rific/core` 0.5.0's `useWorkletCallback(cb)` (a key, registered at the hook top level) plus `scheduleOnRN(callWorkletCallback, key, ...args)` in the worklet: `hooks/useCanvasGestures.ts` (one `jsBridge` key dispatching by name for the tap and long-press gestures, and handed to `useCanvasPinch.ts` and `useCanvasTwist.ts` for theirs; all of it was in `app/index.tsx` until 2026-12-29), `components/OnScreenControls.tsx` (the fan gesture), `hooks/useEpicenter.ts` (a key per callback it receives) and `hooks/useDragPointPhysics.ts` (`onBounce`). The same day every call moved from the deprecated `runOnJS` to `scheduleOnRN` from `react-native-worklets`, including one-shot animation completions (which need no key); `.runOnJS(true)` gestures are a different API and are left alone. The gestures are still built every render (no `useMemo`), which is fine now that their copies pin nothing. JS only, so it can ship in an OTA. Not verified on a device or with a heap snapshot.
 
 ## Web and App Store (2026-10-18)
 
@@ -204,7 +229,7 @@ Pattern, Mirror, Particles and Gravity each have an on/off switch in their top s
 - **Zero stays "off"** (for Particles and Gravity; Mirror has had its own `mirrorEnabled` flag since 2026-11-16, see "Mirror's own switch" below). Every consumer already treated `mirrorLines`, `particleCount` and `gravity` at 0 as off (render, physics, gesture fallbacks, the signed mirror twist dial that flips alternate colors past 0), so there's no separate on/off flag. A switch reads on when its value isn't 0; `setMirrorEnabled`/`setParticlesEnabled`/`setGravityEnabled` move the value between 0 and a remembered amount, `lastMirrorLines`/`lastParticleCount`/`lastGravity`. `setMirrorLines`/`setParticleCount`/`setGravity` record every nonzero value there, so a twist, pinch or slider through 0 keeps the last real amount, and touching a layer's controls turns it on by itself. Pattern keeps its boolean, `patternVisible` (nothing to turn down).
 - **Starter amounts** (`STARTER_PARTICLE_COUNT` 40, `STARTER_GRAVITY` 1 in `swirlSettingsRanges.ts`; `STARTER_MIRROR_LINES` 3 until Mirror got its own flag) are the remembered amounts on a fresh install and after Reset All. `lastGravity` keeps its sign, so a repelling well comes back repelling.
 - **Existing installs needed no migration:** the switches read their saved values, so people keep what they had. `mergePersistedSettings` only loads the three new fields (never 0, clamped like their values).
-- **Randomize leaves switches alone.** Its mirror-lines, bead-count and gravity rerolls go through `setMirrorLinesKeepingSwitch`/`setParticleCountKeepingSwitch`/`setGravityKeepingSwitch` (`useRerollUnits.tsx`): the live value when the layer is on (mirror lines now 1 to 6, never 0), only the remembered amount when it's off. So shake, randomize-everything and the forward tweak never switch a layer on or off. A layer's own Randomize (its sheet button, trigger long-press, fan wedge or primary-FAB hold) then switches it on through `switchOnLayer` in `index.tsx`, like pattern randomize already forced `patternVisible` on. Undo restores the switch with the value, since those values are Look fields.
+- **Randomize leaves switches alone.** Its mirror-lines, bead-count and gravity rerolls go through `setMirrorLinesKeepingSwitch`/`setParticleCountKeepingSwitch`/`setGravityKeepingSwitch` (`useRerollUnits.tsx`): the live value when the layer is on (mirror lines now 1 to 6, never 0), only the remembered amount when it's off. So shake, randomize-everything and the forward tweak never switch a layer on or off. A layer's own Randomize (its sheet button, trigger long-press, fan wedge or primary-FAB hold) then switches it on through `switchOnLayer` in `useRandomizeActions.ts`, like pattern randomize already forced `patternVisible` on. Undo restores the switch with the value, since those values are Look fields.
 - **Resets:** a group's own Reset keeps its switch (the starter amount if on, only the remembered amount if off), through the same `*KeepingSwitch` setters. Reset All still resets every value, so only the pattern is on afterward.
 - **Tests:** "layer switches" in `useSwirlSettings.test.tsx`, plus the switch-on and shake tests next to the pattern randomize tests in `swirlScreen.gesture.test.tsx`. The screen tests' look-history checks list the `*KeepingSwitch` setters alongside the plain ones.
 - **Checked** on web: each sheet shows its switch, Mirror on from a fresh install draws 3 lines and off keeps them, Particles on draws 40 beads, Pattern off leaves the beads alone on screen, Gravity on is 1, and the Mirror sheet's Randomize switched mirror on. Not checked on a device.
@@ -252,7 +277,7 @@ The bottom-center gesture-target fan (`OnScreenControls`) only offers targets wh
 
 - **Layout:** wedges keep a fixed 45 degree spacing (`FAN_STEP_DEG` in `GestureFanItem.tsx`), centered on straight up, so all five still fill the upper half and fewer bunch toward the top. Hidden targets stay mounted, retracted onto the primary FAB and untouchable. The drag's hit test reports a `GESTURE_TARGET_ORDER` index for whichever wedge is showing.
 - **The active target keeps its wedge** even with its layer off, so twisting Particles to 0 beads or pinching Gravity to 0 keeps the target and the next twist or pinch can bring it back. The fan's list is frozen while it's open (`fanTargetsKey`), so live-selecting away from an off target mid-drag doesn't slide the other wedges under the finger.
-- **The active target moves off a switched-off layer** (to the first target in fan order that's on, or stays when every layer is off) at three points in `index.tsx`: at launch (the saved `gestureTarget` is left as is), when a control sheet closes (the sheet override's restore, which covers a layer switch, a slider to 0 and Reset All in Settings), and on the transport hold's Reset All. Never just because a value reads 0, which is what keeps canvas gestures through 0 working.
+- **The active target moves off a switched-off layer** (to the first target in fan order that's on, or stays when every layer is off) at three points: at launch (the saved `gestureTarget` is left as is) and when a control sheet closes (the sheet override's restore, which covers a layer switch, a slider to 0 and Reset All in Settings), both in `useGestureTargets.ts`, and on the transport hold's Reset All (`useResetActions.ts`). Never just because a value reads 0, which is what keeps canvas gestures through 0 working.
 - **Tests:** the fan tests in `onScreenControls.test.tsx` (its settings mock carries the four layer values, all on by default) and "when its layer is switched off" in `swirlScreen.gesture.test.tsx`.
 - Not checked on a device or by eye on web (the dev server ran out of memory, and the static export's page ran hidden, where animations and Gesture Handler presses don't run); JS only, so it can ship as an OTA update.
 

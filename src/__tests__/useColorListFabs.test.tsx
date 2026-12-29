@@ -165,7 +165,7 @@ describe('useColorListFabs', () => {
   })
 
   // Same "nothing left to add, so this must be a genuine no-op" cap every other hold-to-grow action in
-  // this app already has (see index.tsx's own growForeground/growParticleColors) - passed in as
+  // this app already has (see useLookHotKeys.ts's own growForeground/growParticleColors) - passed in as
   // maxColors here rather than hardcoded, since foreground/background and particles/border each need a
   // different cap (see ControlGroupTopSheetContent.tsx's own call sites).
   it('stops growing once the list is already at maxColors', async () => {

@@ -20,9 +20,9 @@ interface GuideStepsInput {
 // - Drag and Spin: a drag that starts on the pattern's center moves it, one that starts farther out
 //   spins it as it circles (useEpicenter.ts's inner drag vs. outer field). Throwing and the outer
 //   field's zoom axis are left for the player to find.
-// - Pinch and Twist: what they change depends on the target (index.tsx's pinch/rotation gestures), so
+// - Pinch and Twist: what they change depends on the target (useCanvasPinch.ts and useCanvasTwist.ts), so
 //   the card says "reshape" rather than listing ten effects. A two-finger tap is always the next
-//   pattern. On desktop web the wheel/trackpad scroll is the pinch (index.tsx's wheel handler), and
+//   pattern. On desktop web the wheel/trackpad scroll is the pinch (useCanvasPinch.ts's wheel handler), and
 //   there is no twist or two-finger tap.
 // - Pick a Target: the bottom-center button opens the target fan (OnScreenControls), which only
 //   offers the layers that are switched on. A fresh install has Pattern on and Mirror on at 0 lines

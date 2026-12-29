@@ -16,7 +16,7 @@ import { clamp } from '@/constants/clamp'
 // of the real corners even along a diagonal drag) - see reflectOffAxis's own comment for the shared
 // piece that keeps this and patternBounceBoundary's own reflection in sync going forward.
 // useTiltGravityCenter.ts aims tilt's own output at this same extent too, whichever point it's
-// currently pulling on (see this file's own tiltStrength/tiltCenterX/Y and index.tsx's
+// currently pulling on (see this file's own tiltStrength/tiltCenterX/Y and useGravityWell.ts's
 // effectiveGravityCenterX/Y for gravity's own separate version of the same idea), so every one of
 // tilt, drag, and throw now agrees on exactly the same boundary.
 export const SCREEN_EDGE_OFFSET = 0.5
@@ -31,9 +31,10 @@ export const SNAP_DISTANCE = 0.05
 export const SNAP_VELOCITY = 0.25
 // The un-tuned feel (followSpeed 1 - see useSwirlSettings.tsx's own comment) recenter/glideTo's spring
 // motion scales from - one consistent "gently settles into place" character for the drag-release
-// snap-home shortcut, the initial touch-down catch-up, and any explicit reset (see index.tsx's
-// resetSwirl), rather than a separate tuning for each. springConfig below is what actually turns a
-// followSpeed multiplier into a damping/stiffness pair; nothing reads these two directly anymore.
+// snap-home shortcut, the initial touch-down catch-up, and any explicit reset (see
+// useResetActions.ts's recenterEverything), rather than a separate tuning for each. springConfig below
+// is what actually turns a followSpeed multiplier into a damping/stiffness pair; nothing reads these two
+// directly anymore.
 const BASE_DAMPING = 18
 const BASE_STIFFNESS = 140
 
@@ -245,7 +246,7 @@ export type DragPointPhysics = {
   // Springs to (targetX, targetY), defaulting to the literal origin - used both for the drag-release
   // "let go near the middle and it clicks home" shortcut (see useEpicenter.ts's onEnd, which passes an
   // explicit target for pattern/mirror's own version - wherever gravity currently sits, not a fixed
-  // point) and for an outright reset (index.tsx's resetPattern/resetMirror/resetGravityPosition, which
+  // point) and for an outright reset (useResetActions.ts's resetPattern/resetMirror/resetGravityPosition, which
   // always want the true center regardless of gravity, so they call this with no arguments).
   recenter: (targetX?: number, targetY?: number) => void
 }
@@ -253,7 +254,7 @@ export type DragPointPhysics = {
 // One draggable point's worth of physics - position, release-velocity bounce (decayed by
 // bounceFriction, pulled toward gravityCenter by gravity), and the recenter behavior every such
 // point shares. Extracted out of what used to be useEpicenter's own internals so a second
-// point (the mirror's wedge anchor), and later a third (the gravity handle - see index.tsx), can get
+// point (the mirror's wedge anchor), and later a third (the gravity handle - see useGravityWell.ts), can get
 // the exact same feel without duplicating the frame-callback math. clamp/bounceBoundary both default
 // to the plain real-screen-edge boundary above - the mirror anchor and gravity handle both use exactly
 // that, unchanged; only the pattern epicentre passes its own wedge-aware ones (see useEpicenter.ts),
@@ -265,8 +266,8 @@ export type DragPointPhysics = {
 // than always sharing one. tiltStrength/tiltCenterX/Y are a second, independent pull of exactly the
 // same shape - see the frame callback below, which just applies both - defaulting the same way
 // (strength 0, i.e. inert) for callers with nothing of their own to drive it: the gravity handle
-// itself (index.tsx) never passes these at all, since gravity mode's own tilt handoff is a separate,
-// existing mechanism (index.tsx's effectiveGravityCenterX/Y substitutes tilt's position outright rather
+// itself (useGravityWell.ts) never passes these at all, since gravity mode's own tilt handoff is a separate,
+// existing mechanism (useGravityWell.ts's effectiveGravityCenterX/Y substitutes tilt's position outright rather
 // than pulling toward it) - only the pattern epicentre and mirror anchor (useEpicenter.ts) get a real,
 // reactive tiltStrength, nonzero exactly while each is the active gesture target.
 // Whether this point's own ambient gravity/tilt/bounce simulation is allowed to run at all right now

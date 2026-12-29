@@ -70,7 +70,7 @@ export function GuideDragSpin({ pointer }: { pointer: SwipePointer }) {
 }
 
 // "Pinch and twist to reshape it": two fingertips spreading apart while turning. On desktop, the
-// scroll wheel stands in for the pinch (index.tsx's wheel handler), so it shows a mouse wheel instead.
+// scroll wheel stands in for the pinch (useCanvasPinch.ts's wheel handler), so it shows a mouse wheel instead.
 export function GuideTwoFingers({ pointer }: { pointer: SwipePointer }) {
   const { colors } = useTheme()
   const progress = useLoop(LOOP_MS, 0.5, Easing.inOut(Easing.sin))

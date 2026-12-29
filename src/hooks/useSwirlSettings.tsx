@@ -86,11 +86,12 @@ export type SwirlSettings = {
   bounceFriction: number
   // A rate dial for the on-screen controls' idle-fade timer, the same "0/5" shape as bounceFriction
   // just above - not a raw delay in seconds. 0 means the controls never auto-hide from inactivity at
-  // all (they still respond to every explicit hide gesture - see index.tsx's own hideControls call
-  // sites, which this setting doesn't touch); 5 fades them out as quickly as this control goes. See
-  // constants/swirlSettingsRanges.ts's controlsAutoHideDelayMs for the actual seconds this converts to
-  // - stored as a rate rather than a duration specifically so "lower value, longer visible" holds all
-  // the way down to 0, instead of 0 sitting awkwardly next to whatever the shortest numeric delay is.
+  // all (they still respond to every explicit hide gesture - see useControlsVisibility.ts's own
+  // hideControls call sites, which this setting doesn't touch); 5 fades them out as quickly as this
+  // control goes. See constants/swirlSettingsRanges.ts's controlsAutoHideDelayMs for the actual seconds
+  // this converts to - stored as a rate rather than a duration specifically so "lower value, longer
+  // visible" holds all the way down to 0, instead of 0 sitting awkwardly next to whatever the shortest
+  // numeric delay is.
   controlsAutoHideSpeed: number
   // The distance from the center (as a fraction of the pattern's own radius) at which it's
   // hard-clipped away - 1 reaches the true corner, smaller values crop further in. See Spiral.tsx's
@@ -120,11 +121,11 @@ export type SwirlSettings = {
   foregroundColors: string[]
   foregroundCycleSpeed: number
   // Which point the one-finger drag/two-finger twist targets - pattern/mirror/gravity, see
-  // useEpicenter.ts's GestureTarget. Only ever read once, as the seed for index.tsx's own activeTargets
-  // state at mount - index.tsx owns the field from there on (both the live UI state and writing back
-  // here via setGestureTarget), rather than this being the single source of truth on every render, the
-  // way every other field in this type is. That split is what lets this persist without also making the
-  // gesture-target switch itself round-trip through this context on every tap.
+  // useEpicenter.ts's GestureTarget. Only ever read once, as the seed for useGestureTargets.ts's own
+  // activeTargets state at mount - useGestureTargets.ts owns the field from there on (both the live UI
+  // state and writing back here via setGestureTarget), rather than this being the single source of truth
+  // on every render, the way every other field in this type is. That split is what lets this persist
+  // without also making the gesture-target switch itself round-trip through this context on every tap.
   gestureTarget: GestureTarget
   // How quickly the pattern epicentre/mirror anchor/gravity handle ease toward wherever you're
   // touching, and spring home on a release-near-center or recenter (see useDragPointPhysics.ts's own
@@ -135,7 +136,7 @@ export type SwirlSettings = {
   followSpeed: number
   // A spring-like pull toward wherever the gravity center currently sits (see
   // useDragPointPhysics.ts's frame callback) - the true center at rest, or wherever gravity mode's own
-  // handle has been dragged or tilted to (see index.tsx's effectiveGravityCenterX/Y and gravityHandle).
+  // handle has been dragged or tilted to (see useGravityWell.ts's effectiveGravityCenterX/Y and gravityHandle).
   // 0 leaves the epicentre/mirror anchor bouncing freely with nothing pulling either toward the gravity
   // center at all (off the edges forever, or until friction alone kills the velocity); turning it up
   // gives each a "gravity well" it rolls toward and settles into - ambiently, not just after a release.
@@ -248,7 +249,7 @@ export type SwirlSettings = {
   // Whether the pattern's own linework draws at all - independent of which pattern is selected, so
   // beads can be shown alone without switching pattern away entirely (see Spiral.tsx's own
   // patternVisible prop). True by default: this is a deliberate hide, not a starting state anyone
-  // would expect. index.tsx's own nextPattern forces this back on whenever the pattern itself is
+  // would expect. useLookHotKeys.ts's own nextPattern forces this back on whenever the pattern itself is
   // changed via the pattern mode's own transport-row flanking button - cycling the shape should always
   // show you the shape you just cycled to, not silently do nothing because visibility happened to be
   // off (see that handler's own comment).

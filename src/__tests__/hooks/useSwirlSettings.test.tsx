@@ -652,7 +652,7 @@ describe('useSwirlSettings', () => {
   })
 
   // 0 is the speed dial's own "off" extreme - controlsAutoHideDelayMs returns null rather than some
-  // enormous finite number, which is what index.tsx's idle-fade effect actually checks to skip
+  // enormous finite number, which is what useControlsVisibility.ts's idle-fade effect actually checks to skip
   // scheduling the timer at all (see its own comment).
   it('controlsAutoHideDelayMs converts the speed dial to a delay, or null when off', () => {
     expect(controlsAutoHideDelayMs(0)).toBeNull()

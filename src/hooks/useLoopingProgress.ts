@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { SharedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated'
 
 // How long a freeze takes to visibly ease this progress's own rate down to a stop, rather than
-// snapping straight to 0 - see index.tsx's baseRotationRate effect for pattern rotation's own
+// snapping straight to 0 - see useSwirlRotation.ts's baseRotationRate effect for pattern rotation's own
 // hand-rolled equivalent of this same ease-out, which imports and reuses this exact constant so every
 // eased motion (pattern rotation, mirror rotation, zoom/pulse) visibly stops together rather than each
 // on its own timeline. Unfreezing is deliberately instant, not a matching ease-in - resuming already
@@ -14,13 +14,13 @@ export type LoopingProgress = {
   progress: SharedValue<number>
   // Set true to freeze accumulation without touching speed/frozen - lets a caller run its own
   // animation on `progress` for a moment (a reset spring) without the per-frame accumulator fighting
-  // it for control on the very next frame. See resetMirrorRotation in index.tsx, the only caller that
+  // it for control on the very next frame. See resetMirrorRotation in useSwirlRotation.ts, the only caller that
   // needs this; everyone else just ignores it.
   paused: SharedValue<boolean>
   // Laps per ms - the same per-frame accumulator rate this hook's own top comment describes, now
   // returned (not just held internally) so a caller can write straight to it from outside this hook
-  // (see index.tsx's speed-rate bridge) for an immediate effect on the very next frame, bypassing this
-  // hook's own speed/baseDurationMs effect and the render it would otherwise wait on.
+  // (see useSpeedRateWriters.ts's speed-rate bridge) for an immediate effect on the very next frame,
+  // bypassing this hook's own speed/baseDurationMs effect and the render it would otherwise wait on.
   rate: SharedValue<number>
 }
 

@@ -190,7 +190,7 @@ export type SpiralProps = {
   pattern: PatternType
   // Whether the pattern's own linework draws at all - see useSwirlSettings.tsx's own patternVisible
   // comment. Plain, not a SharedValue: only ever changes from a deliberate toggle press or a pattern
-  // change (see index.tsx's own nextPattern), both of which already re-render this component, the same
+  // change (see useLookHotKeys.ts's own nextPattern), both of which already re-render this component, the same
   // "nothing here needs UI-thread reactivity" reasoning showGravityMarker just below already uses.
   // Gates PatternSource below: hidden mounts no pattern component at all (so its geometry isn't
   // computed either) and drops PatternLayer from every copy. Not the beads - BeadLayer stays
@@ -218,9 +218,9 @@ export type SpiralProps = {
   // Where the crop clip cuts the pattern off, as a fraction of the pattern's own radius - see
   // cropClip's own comment. A SharedValue (not the plain number it used to be) specifically so
   // audio-reactive mode can ease it toward a new loudness reading with withTiming instead of hard-
-  // cutting straight to it - see index.tsx's own AUDIO_SHAPE_TWEEN_MS comment. A manual slider drag
-  // reads the exact same as before either way: it's set without withTiming there, so it still tracks
-  // the slider directly, one-to-one.
+  // cutting straight to it - see useSwirlSharedValues.ts's own AUDIO_SHAPE_TWEEN_MS comment. A manual
+  // slider drag reads the exact same as before either way: it's set without withTiming there, so it
+  // still tracks the slider directly, one-to-one.
   cropRadius: SharedValue<number>
   // Whether the crop clip traces the active pattern's own shape instead of a circle - see cropClip's
   // own comment and useSwirlSettings' cropShaped field. Still a plain boolean, unlike cropRadius
@@ -261,7 +261,7 @@ export type SpiralProps = {
   // physics itself already gets this value independently (useEpicenter.ts's own gravity SharedValue);
   // this is a second, render-only use.
   gravity: SharedValue<number>
-  // Drives GravityParticle's own fall/emanate cycle - a 0..1 loop from useLoopingProgress in index.tsx
+  // Drives GravityParticle's own fall/emanate cycle - a 0..1 loop from useLoopingProgress in useGravityWell.ts
   // (same pre-frozen-upstream treatment as pulse/foregroundCycleProgress/backgroundCycleProgress: a
   // bespoke clock here in Spiral wouldn't know about the app's freeze/pause state, since Spiral itself
   // receives no `frozen` prop). Its rate already tracks |gravity| upstream, so this only needs to
@@ -289,7 +289,7 @@ export type SpiralProps = {
   strokeWidth: SharedValue<number>
   dashStyle: SharedValue<DashStyle>
   // Plain physics numbers from useParticleField.ts (called in index.tsx, not here - see that hook's
-  // own top comment for why: it owns live gestures that need composing into index.tsx's own
+  // own top comment for why: it owns live gestures that need composing into useCanvasGestures.ts's own
   // composedGesture, and deliberately has no Skia dependency of its own). This component is where
   // those numbers actually turn into the beads' Atlas (useBeadAtlas, below) - the one place in the render tree
   // already proven safe to import Skia directly (see SpiralHost.web.tsx's own lazy-loading, which

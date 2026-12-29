@@ -10,25 +10,26 @@ import { copyCountForMirrorLines, inverseWedgeVector, wedgeAngleDegrees, wedgeIn
 
 import { BounceBoundary, clampToRoundedRect, CORNER_RADIUS_FRACTION, DragClamp, DragPointPhysics, reflectOffRoundedRect, SNAP_DISTANCE, SNAP_VELOCITY, useDragPointPhysics } from './useDragPointPhysics'
 
-// Which draggable point the one-finger pan (and the two-finger twist - see index.tsx's
+// Which draggable point the one-finger pan (and the two-finger twist - see useCanvasTwist.ts's
 // rotationGesture) currently applies to - and, separately, which one tilt itself currently pulls on (see
-// patternTiltStrength/mirrorTiltStrength's own comment below, and effectiveGravityCenterX/Y in index.tsx
-// for gravity's own separate tilt handoff, unaffected by any of this): tilt always follows whichever
-// target is active, not a fixed point of its own. 'pattern' is the original, only-ever-existed behavior;
-// 'mirror' is what lets the wedge anchor (see Spiral.tsx's mirrorAnchorX/Y) move at all. 'gravity' drags
-// the gravity center itself (see the gravityHandle param below). Every one of these tracks the finger the
-// same way - ease toward wherever the touch currently is, re-targeted every frame from onStart clear
-// through onUpdate (see glideTo's own comment in useDragPointPhysics.ts) - rather than moving by however
-// far you've dragged, so wherever any of them is sitting is always exactly wherever you last touched,
-// never a guess... unless the touch itself lands outside GRAB_RADIUS_PX of the target's own current
-// position, in which case the same one-finger pan instead spins/zooms it live around that position (see
-// panGesture's own onStart/onUpdate/onEnd further down) rather than dragging it at all - 'pattern' and
-// 'mirror' are the only two targets with this outer-field behavior (zoom only applies to 'pattern', not
-// 'mirror' - see onUpdate/onEnd's own comments for why). index.tsx's activeTargets is a Set (not a bare
-// GestureTarget) purely so every place below can branch on membership (`.has('pattern')`, etc.) with
-// one consistent shape - there used to be a multi-select "combine" mode that populated it with more
-// than one entry at once, which is why the membership-check shape stuck around even though selecting a
-// target always replaces the whole set with exactly one now (see index.tsx's selectGestureTarget).
+// patternTiltStrength/mirrorTiltStrength's own comment below, and effectiveGravityCenterX/Y in
+// useGravityWell.ts for gravity's own separate tilt handoff, unaffected by any of this): tilt always
+// follows whichever target is active, not a fixed point of its own. 'pattern' is the original,
+// only-ever-existed behavior; 'mirror' is what lets the wedge anchor (see Spiral.tsx's mirrorAnchorX/Y)
+// move at all. 'gravity' drags the gravity center itself (see the gravityHandle param below). Every one
+// of these tracks the finger the same way - ease toward wherever the touch currently is, re-targeted
+// every frame from onStart clear through onUpdate (see glideTo's own comment in useDragPointPhysics.ts)
+// - rather than moving by however far you've dragged, so wherever any of them is sitting is always
+// exactly wherever you last touched, never a guess... unless the touch itself lands outside
+// GRAB_RADIUS_PX of the target's own current position, in which case the same one-finger pan instead
+// spins/zooms it live around that position (see panGesture's own onStart/onUpdate/onEnd further down)
+// rather than dragging it at all - 'pattern' and 'mirror' are the only two targets with this outer-field
+// behavior (zoom only applies to 'pattern', not 'mirror' - see onUpdate/onEnd's own comments for why).
+// useGestureTargets.ts's activeTargets is a Set (not a bare GestureTarget) purely so every place below
+// can branch on membership (`.has('pattern')`, etc.) with one consistent shape - there used to be a
+// multi-select "combine" mode that populated it with more than one entry at once, which is why the
+// membership-check shape stuck around even though selecting a target always replaces the whole set with
+// exactly one now (see useGestureTargets.ts's selectGestureTarget).
 export type GestureTarget = 'pattern' | 'mirror' | 'gravity' | 'crop' | 'particles'
 // 'particles' has no draggable point of its own at all (see index.tsx's own
 // useParticleField/particlePanGesture) - every targetsPattern/targetsMirror/targetsGravity check in
@@ -69,15 +70,15 @@ export function gestureTargetOrFallback(target: GestureTarget, layers: GestureTa
 // which reads as a different, unrelated control silently breaking tilt. This plays the exact role
 // gravity's own strength value does in useDragPointPhysics.ts's frame callback - see
 // patternTiltStrength/mirrorTiltStrength below - just for the pull tilt itself applies, additively
-// alongside whatever gravity's own (separately-parked, see index.tsx's gravityTargetActiveShared) pull
+// alongside whatever gravity's own (separately-parked, see useGravityWell.ts's gravityTargetActiveShared) pull
 // happens to be doing to the same point. Picked high relative to MAX_GRAVITY (5, useSwirlSettings.tsx)
 // so tilt still reads as the dominant, responsive driver even with gravity maxed out - retune by feel on
 // a real device, same disclaimer as every other gesture-calibration constant in this codebase (see
-// index.tsx's PINCH_SCALE_TO_*_SCALE comments for the fullest version of it).
+// useCanvasPinch.ts's PINCH_SCALE_TO_*_SCALE comments for the fullest version of it).
 const TILT_PULL_STRENGTH = 12
 
 // How long a still-held one-finger touch takes to "grab" whichever point(s) are active and pull them
-// under your finger - see longPressGesture further down. Matches index.tsx's own LONG_PRESS_MS (the
+// under your finger - see longPressGesture further down. Matches useCanvasGestures.ts's own LONG_PRESS_MS (the
 // two-finger stop-and-snap long press, and the primary FAB's own recenter long press) for one
 // consistent "how long is a long press" feel everywhere in the app - kept as its own local constant
 // rather than imported, the same duplicate-with-a-comment convention OnScreenControls.tsx's own
@@ -94,15 +95,16 @@ const LONG_PRESS_MS = 400
 const GRAB_RADIUS_PX = 56
 
 // Below this raw release speed (RNGH's own event.velocityX/Y magnitude, in px/s - a physical quantity,
-// not yet run through any of index.tsx's own unit conversions), a pattern-targeting release's radial
-// component is treated as exactly stationary rather than whatever small nonzero value RNGH's own
-// velocity tracker happened to report - see onEnd's own comment for why a release that felt completely
-// still can still carry residual velocity there. Filtered here, in raw pixels, rather than after
-// index.tsx's own RADIAL_PIXELS_TO_PULSE_SCALE * zoomBaseDurationMs conversion (which amplifies by a
-// factor that grows with tightness), so a genuinely still release reads as still regardless of the
-// current spacing - the same noise reaching rotation's own, much smaller DEGREES_PER_SECOND_TO_
-// ROTATION_SPEED conversion stays comfortably under MIN_FLICK_SPEED there without needing this. Retune
-// by feel on a real device, same disclaimer as every other gesture-calibration constant here.
+// not yet run through any of useSwirlRotation.ts's or useSwirlZoom.ts's own unit conversions), a
+// pattern-targeting release's radial component is treated as exactly stationary rather than whatever
+// small nonzero value RNGH's own velocity tracker happened to report - see onEnd's own comment for why a
+// release that felt completely still can still carry residual velocity there. Filtered here, in raw
+// pixels, rather than after useSwirlZoom.ts's own RADIAL_PIXELS_TO_PULSE_SCALE * zoomBaseDurationMs
+// conversion (which amplifies by a factor that grows with tightness), so a genuinely still release reads
+// as still regardless of the current spacing - the same noise reaching rotation's own, much smaller
+// DEGREES_PER_SECOND_TO_ ROTATION_SPEED conversion stays comfortably under MIN_FLICK_SPEED there without
+// needing this. Retune by feel on a real device, same disclaimer as every other gesture-calibration
+// constant here.
 const MIN_FLICK_RADIAL_VELOCITY_PX_PER_SEC = 30
 
 export type Epicenter = {
@@ -125,8 +127,8 @@ export type Epicenter = {
   // position specifically.
   recenterPattern: () => void
   // Exposed separately (rather than folded into recenterPattern) so a "put everything back" action
-  // (see index.tsx's resetSwirl) can reset both points unconditionally, independent of whichever
-  // target the drag gesture itself currently happens to be pointed at.
+  // (see useResetActions.ts's recenterEverything) can reset both points unconditionally, independent of
+  // whichever target the drag gesture itself currently happens to be pointed at.
   recenterMirror: () => void
 }
 
@@ -148,16 +150,16 @@ export function useEpicenter(
   gravity: SharedValue<number>,
   // How quickly glideTo/recenter catch up to their target - see useDragPointPhysics.ts's own
   // springConfig and useSwirlSettings.tsx's MIN_FOLLOW_SPEED/MAX_FOLLOW_SPEED comment. Shared by
-  // pattern and mirror below; gravityHandle gets this same live value too (see index.tsx), not the
+  // pattern and mirror below; gravityHandle gets this same live value too (see useGravityWell.ts), not the
   // zeroed bounceFriction/gravity it otherwise passes for its own instance.
   followSpeed: SharedValue<number>,
   gravityCenterX: SharedValue<number>,
   gravityCenterY: SharedValue<number>,
   // Always exactly one entry in practice (see GestureTarget's own comment on why this is still a Set
-  // shape rather than a bare value) - index.tsx's activeTargets passed straight through.
+  // shape rather than a bare value) - useGestureTargets.ts's activeTargets passed straight through.
   activeTargets: ReadonlySet<GestureTarget>,
-  // Created in index.tsx, not here - the effective gravityCenterX/Y above is itself derived from this
-  // handle's own position (see index.tsx's effectiveGravityCenterX/Y), so it has to already exist
+  // Created in useGravityWell.ts, not here - the effective gravityCenterX/Y above is itself derived from this
+  // handle's own position (see useGravityWell.ts's effectiveGravityCenterX/Y), so it has to already exist
   // before that value can be computed, rather than coming back out of this hook the way epicenterX/Y
   // and mirrorAnchorX/Y do. This hook only ever drives it (glideTo) from the pan gesture below, while
   // 'gravity' is one of the active targets.
@@ -165,17 +167,17 @@ export function useEpicenter(
   isDraggingGravity: SharedValue<boolean>,
   // Whether touch (rather than tilt) currently owns the gravity center - true from the moment a
   // gravity drag starts, cleared the instant it ends (see releaseTargets below), regardless of
-  // where it was released or whether it's still bouncing (see index.tsx's own
+  // where it was released or whether it's still bouncing (see useGravityWell.ts's own
   // effectiveGravityCenterX/Y, which is what this actually gates and which already eases the
   // handoff via withSpring rather than teleporting). A drag is a temporary override for precise
   // placement, not a standing claim tilt has to be explicitly reset to win back.
   gravityManualControl: SharedValue<boolean>,
   // The outer-field drag's own release actions - see panGesture's own onEnd further down for where
-  // each fires. All three are plain index.tsx callbacks (settings state, JS-thread concerns), crossed
+  // each fires. All of them are plain SwirlScreen callbacks (settings state, JS-thread concerns), crossed
   // via scheduleOnRN the same way every other gesture-driven commit in this file already does. The angular
   // velocity handed to the first two is degrees per second around whichever target's own center - a
   // physical screen-space quantity - not yet converted into rotationSpeed/mirrorRotationSpeed's own
-  // app-specific unit, since that conversion (see index.tsx's DEGREES_PER_SECOND_TO_ROTATION_SPEED)
+  // app-specific unit, since that conversion (see useSwirlRotation.ts's DEGREES_PER_SECOND_TO_ROTATION_SPEED)
   // depends on BASE_ROTATION_DURATION_MS, a presentation-layer constant this hook has no business
   // knowing about. Likewise onPatternZoomRelease hands back laps-per-second (radial px/s already
   // converted through RADIAL_PIXELS_TO_PULSE_SCALE below), not zoomSpeed's own unit.
@@ -197,12 +199,12 @@ export function useEpicenter(
   // rotation) visibly follows the cursor's angular position during the drag, not just on release.
   // Which of baseRotation/mirrorProgress actually gets touched is decided by activeTargets, same as
   // every other point above; mirrorRotationSign is needed because mirrorRotation is *derived*
-  // (mirrorProgress * 360 * sign - see index.tsx's own mirrorRotation comment), not a raw accumulator
+  // (mirrorProgress * 360 * sign - see useSwirlRotation.ts's own mirrorRotation comment), not a raw accumulator
   // the way baseRotation already is, so nudging mirrorProgress by a raw angle has to factor in the
   // current sign to land on the intended net rotation.
   baseRotation: SharedValue<number>,
-  // Suspends baseRotation's own ambient per-frame accumulator (see index.tsx's frame callback) for the
-  // duration of an outer-field drag targeting pattern - the same SharedValue resetRotation/
+  // Suspends baseRotation's own ambient per-frame accumulator (see useSwirlRotation.ts's frame callback)
+  // for the duration of an outer-field drag targeting pattern - the same SharedValue resetRotation/
   // trySnapPatternRotation already use to protect their own reset spring from that accumulator, reused
   // here for a second reason: without this, the ambient auto-spin keeps adding its own (stale, pre-drag)
   // motion underneath the live "grab and spin" write below every single frame, so what you actually see
@@ -218,7 +220,7 @@ export function useEpicenter(
   mirrorRotationSign: SharedValue<number>,
   // The outer-field drag's own live "zoom" for pattern only (mirrors have no zoom concept - see
   // onUpdate's own comment) - the exact same manualPulseOffset/basePulse pair pinchGesture's own
-  // pattern-targeting branch already drives in index.tsx, just fed from radial drag motion here
+  // pattern-targeting branch already drives in useCanvasPinch.ts, just fed from radial drag motion here
   // instead of pinch scale. onEnd folds manualPulseOffset into basePulse on release, the same way
   // pinchGesture's own onEnd already does.
   manualPulseOffset: SharedValue<number>,
@@ -226,13 +228,13 @@ export function useEpicenter(
   // Same take-over-not-add-to fix as baseRotationPaused above, for pattern's own zoom.
   basePulsePaused: SharedValue<boolean>,
   // Mirror's own outer-field radial axis (see onUpdate's own comment) - the exact same
-  // foregroundCycleRate/backgroundCycleRate SharedValues index.tsx's own speed-rate bridge already
+  // foregroundCycleRate/backgroundCycleRate SharedValues useSpeedRateWriters.ts's own speed-rate bridge already
   // writes live for the sliders' fast path (see writeForegroundCycleRateLive/writeBackgroundCycleRateLive
   // there), driven here instead by how far/which way the drag currently sweeps radially. Both always
   // move together - there's nothing on a single radial axis to tell the two lists apart by, so one
   // gesture speeds up both at once. maxCycleRate is MAX_CYCLE_SPEED converted to this same laps-per-ms
-  // unit by index.tsx (dividing by BASE_CYCLE_DURATION_MS); minCycleRate is its negation there, matching
-  // the setting's own bipolar MIN_CYCLE_SPEED - sweeping the touch inward reads as a positive rate,
+  // unit by useColorCycles.ts (dividing by BASE_CYCLE_DURATION_MS); minCycleRate is its negation there,
+  // matching the setting's own bipolar MIN_CYCLE_SPEED - sweeping the touch inward reads as a positive rate,
   // outward as negative (see onUpdate's own comment for the sign flip). Passed in as plain numbers, not
   // SharedValues, since neither ever changes at runtime, the same "static app constant" shape
   // mirrorLines' own wedgeAngleDeg/copyCount above already assumes for its own params.
@@ -241,10 +243,10 @@ export function useEpicenter(
   minCycleRate: number,
   maxCycleRate: number,
   // Tilt's own eased, screen-edge-scaled output (see useTiltGravityCenter.ts) - the same pair gravity's
-  // own effectiveGravityCenterX/Y already reads directly in index.tsx, fed in here too so pattern/mirror
-  // can read it the same live way. tiltEnabled mirrors settings.tiltEnabled/web-availability the same
-  // way tiltEnabledShared does in index.tsx, so the reactions below never have to cross back out to a
-  // plain prop for it.
+  // own effectiveGravityCenterX/Y already reads directly in useGravityWell.ts, fed in here too so
+  // pattern/mirror can read it the same live way. tiltEnabled mirrors
+  // settings.tiltEnabled/web-availability the same way tiltEnabledShared does in useGravityWell.ts, so
+  // the reactions below never have to cross back out to a plain prop for it.
   tiltX: SharedValue<number>,
   tiltY: SharedValue<number>,
   tiltEnabled: SharedValue<boolean>
@@ -334,7 +336,7 @@ export function useEpicenter(
   const rawTargetsMirror = activeTargets.has('mirror')
   const rawTargetsPattern = activeTargets.has('pattern')
   const mirrorHasWedge = mirrorLines > 0
-  // 'crop' has no draggable point of its own (see index.tsx's own rotationGesture/pinchGesture for
+  // 'crop' has no draggable point of its own (see useCanvasTwist.ts's own rotationGesture/pinchGesture for
   // what it actually drives - holeRadius/cropRadius, neither of which is a screen position) - it
   // folds into targetsPattern the same way mirror's own 0-line fallback just above does, just
   // unconditionally rather than only at a wedge count of 0, since 'crop' never has anything of its
@@ -344,7 +346,7 @@ export function useEpicenter(
   const targetsMirror = rawTargetsMirror && mirrorHasWedge
   const targetsGravity = activeTargets.has('gravity')
 
-  // Mirrored into SharedValues for the same reason tiltEnabled itself already is one (see index.tsx's
+  // Mirrored into SharedValues for the same reason tiltEnabled itself already is one (see useGravityWell.ts's
   // tiltEnabledShared) - read inside useDragPointPhysics's own worklet-context reactions, where a plain
   // JS boolean risks a stale capture rather than picking up a later render's change. Combined with
   // tiltEnabled into a single reactive strength (0 when inactive, TILT_PULL_STRENGTH when this point is
@@ -504,7 +506,7 @@ export function useEpicenter(
     // Settled before any of the glides below, which need it to correct pattern's own touch position
     // back into wedge-0's own space.
     const { x: wedgeOriginX, y: wedgeOriginY } = mirrorOriginScreen()
-    // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+    // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
     dragCopyIndex.value = copyCount > 1 ? wedgeIndexAtPoint(wedgeOriginX, wedgeOriginY, x, y, wedgeAngleDeg, copyCount) : 0
 
     if (targetsPattern) {
@@ -516,20 +518,20 @@ export function useEpicenter(
     }
     if (targetsGravity) {
       // Picks up exactly wherever the marker is currently showing - gravityCenterX/Y is the live
-      // *effective* center (see index.tsx's effectiveGravityCenterX/Y), which may be tilt-driven
+      // *effective* center (see useGravityWell.ts's effectiveGravityCenterX/Y), which may be tilt-driven
       // rather than wherever this handle's own x/y was last left. Without this sync, grabbing gravity
       // while tilt currently owns it would glideTo starting from the handle's stale old position
       // instead of the finger's actual starting point on screen - a visible jump the instant you touch
       // down, the same class of teleport gravityManualControl below exists to prevent on release.
-      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
       gravityHandle.x.value = gravityCenterX.value
       gravityHandle.y.value = gravityCenterY.value
       gravityHandle.glideTo((x - centerX) / width, (y - centerY) / height)
-      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
       isDraggingGravity.value = true
       // Claims manual control immediately on touch-down, same as isDraggingGravity - see this param's
       // own comment for why it then has to keep outliving isDraggingGravity through the release.
-      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
       gravityManualControl.value = true
     }
   }
@@ -564,19 +566,19 @@ export function useEpicenter(
     // against the fixed origin rather than wherever gravity currently sits - gravity has no other
     // object of its own to fall back toward. A release that isn't close enough to the center well
     // hands off to the ordinary bounce (see gravityHandle's own bounceFriction/gravity wiring in
-    // index.tsx: real friction decay, but zero ambient pull, since this point *is* the gravity source
+    // useGravityWell.ts: real friction decay, but zero ambient pull, since this point *is* the gravity source
     // - nothing else for it to be pulled toward), which is what makes gravity throwable and lets it
     // settle wherever it ends up rather than either snapping home or freezing dead on release. Snapping
     // to the well is also the one thing that clears gravityManualControl - see its own comment for why
     // that has to outlive this branch itself.
     if (targetsGravity) {
-      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
       isDraggingGravity.value = false
       // Cleared unconditionally on every release, not just a center-well snap - tilt reclaims the
       // gravity center the instant a finger lifts, even mid-throw, rather than staying locked out
-      // until an explicit Reset. See effectiveGravityCenterX/Y's own comment in index.tsx for why
+      // until an explicit Reset. See effectiveGravityCenterX/Y's own comment in useGravityWell.ts for why
       // this handoff is safe to do instantly: it eases via withSpring rather than teleporting.
-      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
       gravityManualControl.value = false
       if (trySnapOrBounce(gravityHandle, velocityX / width, velocityY / height)) anySnapped = true
     }
@@ -719,14 +721,14 @@ export function useEpicenter(
           // never redirects - a mirror-targeted drag's radial axis stays on colour-cycle speed, which
           // needs no pause at all (see onUpdate's own comment on that branch).
           if (targetsMirror) {
-            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
             mirrorPaused.value = true
           } else if (targetsPattern) {
-            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
             baseRotationPaused.value = true
           }
           if (rawTargetsPattern) {
-            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
             basePulsePaused.value = true
           }
           scheduleOnRN(callWorkletCallback, dragChangeKey)
@@ -780,14 +782,14 @@ export function useEpicenter(
         // pattern while its radial half still fades colour-cycle speed, rather than the whole gesture
         // moving as one unit.
         if (targetsMirror) {
-          // mirrorRotation is derived (mirrorProgress * 360 * sign - see index.tsx's own comment), not
-          // a raw accumulator, so landing on a net +deltaAngleDeg change in the *displayed* rotation
-          // means dividing by 360 and re-applying the current sign, not just adding deltaAngleDeg
-          // outright the way baseRotation's own branch below can.
-          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+          // mirrorRotation is derived (mirrorProgress * 360 * sign - see useSwirlRotation.ts's own
+          // comment), not a raw accumulator, so landing on a net +deltaAngleDeg change in the
+          // *displayed* rotation means dividing by 360 and re-applying the current sign, not just adding
+          // deltaAngleDeg outright the way baseRotation's own branch below can.
+          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
           mirrorProgress.value += (deltaAngleDeg / 360) * mirrorRotationSign.value
         } else if (targetsPattern) {
-          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
           baseRotation.value += deltaAngleDeg
         }
         if (rawTargetsMirror) {
@@ -808,12 +810,12 @@ export function useEpicenter(
           // together - a single radial axis has nothing to tell them apart by.
           const cycleReachFraction = clamp(-deltaRadius / CYCLE_SPEED_VELOCITY_RANGE_PX, -1, 1)
           const cycleRate = cycleReachFraction >= 0 ? cycleReachFraction * maxCycleRate : cycleReachFraction * -minCycleRate
-          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
           foregroundCycleRate.value = cycleRate
-          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
           backgroundCycleRate.value = cycleRate
         } else if (rawTargetsPattern) {
-          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
           manualPulseOffset.value += deltaRadius * RADIAL_PIXELS_TO_PULSE_SCALE
         }
         outerFieldAngle.value = angleDeg
@@ -854,8 +856,8 @@ export function useEpicenter(
       scheduleOnRN(callWorkletCallback, dragChangeKey)
       if (outerFieldActive.value) {
         // "Let go while spinning" hands off to that exact angular rate as the new sustained
-        // rotationSpeed/mirrorRotationSpeed (see index.tsx's own onPatternRotationRelease/
-        // onMirrorRotationRelease and DEGREES_PER_SECOND_TO_ROTATION_SPEED for the unit conversion) -
+        // rotationSpeed/mirrorRotationSpeed (see useSwirlRotation.ts's applyPatternRotationRelease/
+        // applyMirrorRotationRelease and DEGREES_PER_SECOND_TO_ROTATION_SPEED for the unit conversion) -
         // the standard physics conversion from linear release velocity to angular velocity around a
         // pivot: ω = (r × v) / |r|², where r is the release point's position relative to the active
         // target's own center and v is RNGH's own release velocity: the 2D scalar cross product
@@ -881,7 +883,7 @@ export function useEpicenter(
           const radialVelocityPxPerSec = (rx * event.velocityX + ry * event.velocityY) / distance
           // See MIN_FLICK_RADIAL_VELOCITY_PX_PER_SEC's own comment - a release that felt completely
           // still can still carry small residual velocity from RNGH's own tracker, which reads as
-          // meaningfully nonzero zoomSpeed once index.tsx's own conversion amplifies it.
+          // meaningfully nonzero zoomSpeed once useSwirlZoom.ts's own conversion amplifies it.
           const filteredRadialVelocityPxPerSec = Math.abs(radialVelocityPxPerSec) < MIN_FLICK_RADIAL_VELOCITY_PX_PER_SEC ? 0 : radialVelocityPxPerSec
           // Same dominant-axis snap as onUpdate's own live drag (see dominantAxisSnap's own comment)
           // - a release can carry its own small cross-axis component even when every onUpdate frame
@@ -903,19 +905,19 @@ export function useEpicenter(
         } else {
           // No valid angle at this exact release point (see the ω formula's own comment above), so
           // neither release callback above fires - nothing pending that a stale-rate resume could race
-          // against (unlike the ordinary case just below, deferred to index.tsx for exactly that
+          // against (unlike the ordinary case just below, deferred to useSwirlRotation.ts for exactly that
           // reason), so it's safe to resume the ambient accumulator(s) immediately, right back to
           // whatever they already were. Without this, a release landing exactly on the epicentre would
           // leave rotation/zoom paused forever - nothing else would ever clear it.
           if (targetsMirror) {
-            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
             mirrorPaused.value = false
           } else if (targetsPattern) {
-            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
             baseRotationPaused.value = false
           }
           if (rawTargetsPattern) {
-            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+            // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
             basePulsePaused.value = false
           }
         }
@@ -925,7 +927,7 @@ export function useEpicenter(
           // exactly where the release lands, so there's no undefined-angle case to protect against here.
           // mirror's own cycle rate needs no pause/resume at all here: it was never paused, since it's a
           // live overwrite rather than a delta accumulator (see onUpdate's own comment) - mirrorPaused
-          // itself does still need resuming, but not from here (see index.tsx's own
+          // itself does still need resuming, but not from here (see useSwirlRotation.ts's own
           // applyMirrorRotationRelease for why: doing it there, synchronously alongside the new rate's
           // own commit, is what avoids a stale-rate flash the instant this JS round-trip lands). Uses
           // rawTargetsMirror, not targetsMirror - this axis never redirects to pattern, see this file's
@@ -934,14 +936,14 @@ export function useEpicenter(
         }
         if (rawTargetsPattern) {
           const foldedPulse = basePulse.value + manualPulseOffset.value
-          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
           basePulse.value = ((foldedPulse % 1) + 1) % 1
-          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+          // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
           manualPulseOffset.value = 0
         }
         // In the ordinary distanceSq > 0 case, baseRotationPaused/mirrorPaused/basePulsePaused (all
         // paused onStart above) deliberately stay paused here rather than being resumed as soon as this
-        // fires - see index.tsx's own applyPatternRotationRelease/applyMirrorRotationRelease/
+        // fires - see useSwirlRotation.ts's own applyPatternRotationRelease/applyMirrorRotationRelease/
         // applyZoomRelease, which resume them synchronously alongside writing the new ambient rate
         // directly, once the scheduleOnRN calls above actually land (the distanceSq === 0 branch above is
         // the one exception, precisely because nothing was dispatched there to eventually resume them).
@@ -985,7 +987,7 @@ export function useEpicenter(
   // drags keep working exactly as before, and a held-still touch is a new, second way in.
   //
   // Both gestures independently watch the same physical touch (they're siblings under
-  // Gesture.Simultaneous in index.tsx, not exclusive with each other), so if you keep moving your
+  // Gesture.Simultaneous in useCanvasGestures.ts, not exclusive with each other), so if you keep moving your
   // finger after the long press fires, panGesture's own onStart/onUpdate pick up that movement and
   // live-track it exactly like any other drag - nothing here has to hand off control, panGesture was
   // already watching the whole time. longPressGrabbed is what tells panGesture's onStart that's what's

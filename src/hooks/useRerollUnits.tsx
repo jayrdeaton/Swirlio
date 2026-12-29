@@ -29,7 +29,7 @@ const RANDOMIZE_MAX_PARTICLE_SHAPES = 3
 // The particleCount reroll's own floor - deliberately 1, not MIN_PARTICLE_COUNT (0). 0 is the Beads
 // switch's off position (see swirlSettingsRanges.ts's own MIN_PARTICLE_COUNT comment), and randomize
 // never moves a switch: with beads off, the reroll only changes the amount the switch will put back
-// (setParticleCountKeepingSwitch). A group's own Randomize then switches beads on (see index.tsx's
+// (setParticleCountKeepingSwitch). A group's own Randomize then switches beads on (see useRandomizeActions.ts's
 // randomizeGroup).
 const MIN_RANDOMIZE_PARTICLE_COUNT = 1
 
@@ -47,25 +47,25 @@ const MIN_RANDOMIZE_PARTICLE_COUNT = 1
 // Randomize button is the deliberate way to reroll it, see rerollUnitsByGroup.gravity below and
 // ControlGroupTopSheetContent's own 'gravity' branch - see feelOnly below), rotation/zoom/
 // mirror-rotation/colour-cycle speed (deliberate tuning, not a look-based surprise - rotation/zoom/
-// mirror-rotation live entirely on the canvas's own outer-field drag, see useEpicenter.ts/index.tsx's
-// stopAndSnapGesture, and colour-cycle speed is gesture-adjustable the same way, via mirror's own
-// outer-field radial axis - none of the four have a reroll-adjacent gesture of their own to protect from
-// being silently overwritten by Randomize), shake/tilt/mic (behavioral device-capability toggles, never
-// touched by this), fixed spacing (a layout-precision preference, not a look to reroll), and showLabels
-// (an interface preference, not part of the art either).
-// particleCount's own reroll below is skewed toward its low-side default (see skewedInRange), so a
-// "go crazy" reroll usually leaves the bead field modest or off rather than switching it on at full
-// force for someone who never opted into it - the same restraint particlesEnabled's own exclusion used
-// to provide, just expressed through the one field that now controls on/off (see swirlSettingsRanges.ts's
-// own MIN_PARTICLE_COUNT comment). Doesn't recenter the epicentre,
-// the gravity handle, or touch activeTargets - those are session-only, position-preserving state, not
-// persisted look settings; that's the gravity group's own Reset button's job instead (see index.tsx's
-// resetGravityPosition), same "Randomize touches persisted values, Reset also squares up position"
-// split every other group's own Randomize/Reset pair already keeps.
+// mirror-rotation live entirely on the canvas's own outer-field drag, see
+// useEpicenter.ts/useCanvasGestures.ts's stopAndSnapGesture, and colour-cycle speed is
+// gesture-adjustable the same way, via mirror's own outer-field radial axis - none of the four have a
+// reroll-adjacent gesture of their own to protect from being silently overwritten by Randomize),
+// shake/tilt/mic (behavioral device-capability toggles, never touched by this), fixed spacing (a
+// layout-precision preference, not a look to reroll), and showLabels (an interface preference, not part
+// of the art either). particleCount's own reroll below is skewed toward its low-side default (see
+// skewedInRange), so a "go crazy" reroll usually leaves the bead field modest or off rather than
+// switching it on at full force for someone who never opted into it - the same restraint
+// particlesEnabled's own exclusion used to provide, just expressed through the one field that now
+// controls on/off (see swirlSettingsRanges.ts's own MIN_PARTICLE_COUNT comment). Doesn't recenter the
+// epicentre, the gravity handle, or touch activeTargets - those are session-only, position-preserving
+// state, not persisted look settings; that's the gravity group's own Reset button's job instead (see
+// useGravityWell.ts's resetGravityPosition), same "Randomize touches persisted values, Reset also
+// squares up position" split every other group's own Randomize/Reset pair already keeps.
 //
 // Broken into one reroll function per conceptual "look" unit, rather than one flat block, so both
-// randomize (index.tsx - rerolls every unit) and the forward transport FAB's tweak (goForward/
-// goForwardBatch in index.tsx - rerolls just one or a few units at a time) share the exact same
+// randomize (useRandomizeActions.ts - rerolls every unit) and the forward transport FAB's tweak (goForward/
+// goForwardBatch in useRandomizeActions.ts - rerolls just one or a few units at a time) share the exact same
 // per-field random logic instead of two copies that can drift apart.
 //
 // audioDriven units are filtered out entirely while audio-reactive mode is on: mirrorGap, tightness,
@@ -73,8 +73,8 @@ const MIN_RANDOMIZE_PARTICLE_COUNT = 1
 // audio bands then (see computeEffectiveSwirlValues in constants/effectiveSwirlValues.ts), so
 // rerolling the underlying setting would be invisible until mic mode is switched back off - a wasted
 // reroll, not a surprise. polygonSides is the same story but only for patterns that have it
-// (reactiveSides in index.tsx), so it's skipped inline within the pattern unit instead of being pulled
-// out as its own audioDriven entry.
+// (reactiveSides in useSwirlSharedValues.ts), so it's skipped inline within the pattern unit instead of
+// being pulled out as its own audioDriven entry.
 // Each unit also carries which top-sheet group it belongs to - see ControlGroupTopSheetContent's
 // per-group "Randomize" buttons (wired through rerollUnitsByGroup below), which reroll only one
 // group's units instead of every unit in rerollUnits at once. Calls useSwirlSettings() itself rather
@@ -235,10 +235,10 @@ export function useRerollUnits(): { rerollUnits: (() => void)[]; rerollUnitsByGr
     // What "randomize the look" actually means: every unit above except gravity's own two physics
     // sliders (see this file's own top comment) - this is what rerollUnits and the 'settings' group's
     // slice both resolve to below, so full randomize, the shake gesture, and the forward-tweak
-    // transport button (tweakLook in index.tsx, which draws from this same rerollUnits pool) all leave
-    // Friction/Gravity strength alone, which now governs beads too. The 'gravity' group's own slice
-    // still pulls the full physics-inclusive filteredUnits, unaffected - that's the one deliberate way
-    // to reroll it.
+    // transport button (tweakLook in useRandomizeActions.ts, which draws from this same rerollUnits
+    // pool) all leave Friction/Gravity strength alone, which now governs beads too. The 'gravity'
+    // group's own slice still pulls the full physics-inclusive filteredUnits, unaffected - that's the
+    // one deliberate way to reroll it.
     const lookRerolls = filteredUnits.filter((unit) => unit.group !== 'gravity' && !unit.feelOnly).map((unit) => unit.reroll)
     const rerollUnitsByGroup: Record<ControlGroup, (() => void)[]> = {
       colors: filteredUnits.filter((unit) => unit.group === 'colors').map((unit) => unit.reroll),
@@ -257,7 +257,7 @@ export function useRerollUnits(): { rerollUnits: (() => void)[]; rerollUnitsByGr
       // Settings has no "look" of its own to reroll - its sheet is toggles/appearance, not a units
       // entry above - so its own Randomize button (and the trigger stack's cog/chevron long press,
       // see OnScreenControls) reroll every OTHER look group's units at once instead, the same
-      // "randomize everything" the shake gesture already does (see index.tsx's own randomize/
+      // "randomize everything" the shake gesture already does (see useRandomizeActions.ts's own randomize/
       // rerollUnits) - gravity's own feelOnly sliders excluded from this too, same as rerollUnits
       // itself.
       settings: lookRerolls

@@ -16,7 +16,7 @@ const SELECTED_RING_WIDTH = 3
 const RESTING_RING_WIDTH = 1
 // Same delay/repeat feel as every other hold-to-repeat FAB in this app (OnScreenControls' own
 // TRANSPORT_LONG_PRESS_MS/HOLD_REPEAT_MS) - a local duplicate, not a shared import, matching this
-// codebase's own "small local caps/timings stay duplicated per file" convention (see index.tsx's own
+// codebase's own "small local caps/timings stay duplicated per file" convention (see useLookHotKeys.ts's own
 // MAX_PARTICLE_RAINBOW_SOUP_COLORS comment for the same reasoning applied to a cap instead of a
 // timing).
 const GROW_LONG_PRESS_MS = 400

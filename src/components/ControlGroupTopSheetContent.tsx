@@ -99,7 +99,7 @@ export function ControlGroupTopSheetContent() {
               whichever group you're in is one tap at a spot your thumb already knows, not a different
               position per group. Rerolls mirror lines/gap/alternate-colors - same rerollUnitsByGroup
               slice the global dice FAB and shake gesture already pull 'mirror' units from (see
-              index.tsx's randomizeGroup), just scoped to this group instead of every field at once.
+              useRandomizeActions.ts's randomizeGroup), just scoped to this group instead of every field at once.
               Same icon as the global dice FAB (OnScreenControls) for a consistent "this randomizes"
               affordance. */}
               <ActionFab icon='dice-multiple' label='Randomize' onPress={() => randomizeGroup('mirror')} />
@@ -108,7 +108,7 @@ export function ControlGroupTopSheetContent() {
               every persisted mirror field (lines/rotation speed/gap/alternate colors) back to its
               default, the same "every field this group owns" shape as Line's own Reset below,
               alongside resetMirror's gesture-state half (squares the wedges' rotation back to 0 AND
-              snaps the mirror anchor back to center - see index.tsx's resetMirror). Used to be
+              snaps the mirror anchor back to center - see useResetActions.ts's resetMirror). Used to be
               gesture-state-only, paired with a tap on the anchor itself to recentre it, but that tap
               had no fixed visual marker to aim at once the pattern was mirrored (there's nothing to
               see there, just wherever you last dragged it to) - this button is now the only,
@@ -152,7 +152,7 @@ export function ControlGroupTopSheetContent() {
               group now. Swap joins them here rather than down with the swatches below: it's the same
               one-tap, whole-group action as the other two, just colors-specific. Rerolls the fg/bg
               color pair - the same single 'colors' rerollUnitsByGroup unit the global dice FAB and
-              shake gesture already reroll (see index.tsx's randomizeGroup). Same icon as the global
+              shake gesture already reroll (see useRandomizeActions.ts's randomizeGroup). Same icon as the global
               dice FAB (OnScreenControls) for a consistent "this randomizes" affordance. */}
               <ActionFab icon='dice-multiple' label='Randomize' onPress={() => randomizeGroup('colors')} />
               <ActionFab
@@ -191,7 +191,7 @@ export function ControlGroupTopSheetContent() {
               the global dice FAB (OnScreenControls) for a consistent "this randomizes" affordance. */}
               <ActionFab icon='dice-multiple' label='Randomize' onPress={() => randomizeGroup('pattern')} />
               {/* Squares the pattern's rotation back to 0 AND snaps the epicentre back to center -
-              see index.tsx's resetPattern. No effect on zoom, which has no orientation of its own to
+              see useResetActions.ts's resetPattern. No effect on zoom, which has no orientation of its own to
               reset. Used to be rotation-only, paired with a tap on the epicentre itself to recentre
               it, but that tap had no fixed visual marker to aim at once the pattern was mirrored -
               this button is now the only, findable way to reach either half. Short,
@@ -208,7 +208,7 @@ export function ControlGroupTopSheetContent() {
               turn down). Leads the row, right
               after Randomize/Reset and before Crop/Hole shape, since those two are pattern-specific
               niceties that only matter once the pattern is actually visible to trace a boundary
-              around. index.tsx's own nextPattern forces this back on whenever the pattern is changed
+              around. useLookHotKeys.ts's own nextPattern forces this back on whenever the pattern is changed
               via the pattern mode's own transport-row flanking button - see that handler's own
               comment for why a hidden pattern otherwise reads as "nothing happened" the moment you
               cycle to a new one. */}
@@ -245,7 +245,7 @@ export function ControlGroupTopSheetContent() {
             <FabRow>
               {/* Leads the row - see Mirror's own comment above for why Randomize fronts every group
               now. Rerolls dash style, tightness, and stroke width - the 'line' rerollUnitsByGroup
-              slice the global dice FAB and shake gesture already pull from (see index.tsx's
+              slice the global dice FAB and shake gesture already pull from (see useRandomizeActions.ts's
               randomizeGroup). Same icon as the global dice FAB (OnScreenControls) for a consistent
               "this randomizes" affordance. */}
               <ActionFab icon='dice-multiple' label='Randomize' onPress={() => randomizeGroup('line')} />
@@ -296,7 +296,7 @@ export function ControlGroupTopSheetContent() {
               group now. Settings has no "look" of its own to reroll (its own sheet is toggles/
               appearance, not a slider-backed field - see useRerollUnits' own rerollUnitsByGroup), so
               this rerolls every OTHER look group's units at once instead - the exact same reroll the
-              shake gesture triggers (see index.tsx's randomize/rerollUnits) - rather than being left out
+              shake gesture triggers (see useRandomizeActions.ts's randomize/rerollUnits) - rather than being left out
               the way a genuinely look-less group otherwise would be. Deliberately excludes gravity's own
               Friction/Gravity strength sliders (see useRerollUnits' own top comment: randomizing should
               change the look, not the feel) - the 'gravity' group's own Randomize button below is the
@@ -353,7 +353,7 @@ export function ControlGroupTopSheetContent() {
               node at all (see useAudioReactive.ts's own comment), so mic capture bails out silently
               there - worse, the toggle itself would still pin rotation/zoom/tightness/crop/hole/mirror
               gap/stroke width to their zero-audio-input values the moment it's on, since those
-              `effective*` overrides in index.tsx only check audioReactiveEnabled, not platform. */}
+              `effective*` overrides in useEffectiveSwirlValues.ts only check audioReactiveEnabled, not platform. */}
               {!isWeb && <SettingToggleFab icon='microphone' label='Audio Reactive' value={settings.audioReactiveEnabled} onValueChange={setAudioReactiveEnabled} />}
               {/* Governs the same shared HapticSettingsContext flag every haptic call site in the app
               already gates on - see _layout.tsx's HapticsSettingsBridge - so this one toggle covers
@@ -412,7 +412,7 @@ export function ControlGroupTopSheetContent() {
             {/* Puts both persisted fields this group owns (Friction, Gravity strength) back to
             default AND recentres the gravity handle itself back to the well's own center
             (resetGravity, bridged through useSwirlReset the same way resetMirror/resetPattern are -
-            see index.tsx's own resetGravityPosition) - the same "persisted half here, ephemeral half
+            see useGravityWell.ts's own resetGravityPosition) - the same "persisted half here, ephemeral half
             via the bridge" split Mirror/Pattern's own Reset buttons use. Short, icon-disambiguated
             label matching every other group's own Reset button (see Mirror's own comment). */}
             <ActionFab
@@ -443,7 +443,7 @@ export function ControlGroupTopSheetContent() {
             {/* Tilt (DeviceMotion) no-ops on web already (see useTiltGravityCenter.ts's own
             Platform.OS check) - hidden here for the same reason every other web-inert toggle is (see
             isWeb's own comment). Drives whichever gesture target is currently active (pattern/mirror/
-            gravity/speed - see useEpicenter.ts and index.tsx's own tilt wiring), not just gravity, so
+            gravity/speed - see useEpicenter.ts and useGravityWell.ts's own tilt wiring), not just gravity, so
             it's still a global input-mode preference rather than something this group alone owns -
             it just lives here now as the same kind of physics-feel tuning as Friction/Gravity/Follow
             speed above, rather than filed under Settings alongside Labels/Haptics/Shake. Left out of
@@ -459,7 +459,7 @@ export function ControlGroupTopSheetContent() {
             <FabRow>
               {/* Leads the row - see Mirror's own comment above for why Randomize/Reset front every
               group now. Rerolls count/size/shape/colors - the 'particles' rerollUnitsByGroup slice the
-              global dice FAB and shake gesture already pull from (see index.tsx's randomizeGroup);
+              global dice FAB and shake gesture already pull from (see useRandomizeActions.ts's randomizeGroup);
               gravity/friction have no particle-specific reroll of their own anymore (beads read the
               Gravity group's own sliders directly - see useRerollUnits.tsx). Same icon as the global
               dice FAB (OnScreenControls) for a consistent "this randomizes" affordance. */}

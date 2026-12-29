@@ -41,7 +41,7 @@ const MAX_LOOK_HISTORY = 100
 // above, just for the outline instead of the fill.
 type Look = Pick<SwirlSettings, 'backgroundColors' | 'bounceFriction' | 'cropRadius' | 'cropShaped' | 'dashStyle' | 'foregroundColors' | 'gravity' | 'holeRadius' | 'holeShaped' | 'mirrorAlternateColors' | 'mirrorGap' | 'mirrorLines' | 'particleBorderColors' | 'particleBorderWidth' | 'particleColors' | 'particleCount' | 'particleShapes' | 'particleSize' | 'pattern' | 'polygonSides' | 'strokeWidth' | 'tightness'>
 
-// resetAllSettings (see index.tsx) is the one undoable action broad enough that Look's own 22 fields
+// resetAllSettings (see useResetActions.ts) is the one undoable action broad enough that Look's own 22 fields
 // aren't enough to restore what it touches: it delegates to resetSettings, which resets nearly every
 // SwirlSettings field, including several - the speed sliders, fixedSpacing, micSensitivity,
 // patternVisible - that Look deliberately leaves out (see Look's own comment: a plain hot key or
@@ -56,7 +56,7 @@ type Look = Pick<SwirlSettings, 'backgroundColors' | 'bounceFriction' | 'cropRad
 // reintroduce exactly that surprise-revert risk for every other push), only resetAllSettings' own entry
 // additionally carries these - see captureExtraResetFields/pushHistory below for how. mirrorEnabled is
 // carried the same way patternVisible is: by Reset All's entry, and by a Mirror randomize's, which
-// switches Mirror on (see index.tsx's switchOnLayer).
+// switches Mirror on (see useRandomizeActions.ts's switchOnLayer).
 export type ExtraResetFields = Pick<SwirlSettings, 'backgroundCycleSpeed' | 'fixedSpacing' | 'foregroundCycleSpeed' | 'micSensitivity' | 'mirrorEnabled' | 'mirrorRotationSpeed' | 'patternVisible' | 'rotationSpeed' | 'zoomSpeed'>
 type LookHistoryEntry = Look & Partial<ExtraResetFields>
 
@@ -252,16 +252,16 @@ export function useLookHistory() {
     })
   }, [restoreLook])
 
-  // The one primitive every undoable action in index.tsx goes through - captures the look as it stands
+  // The one primitive every undoable action on SwirlScreen goes through - captures the look as it stands
   // right now, before the caller's own mutation actually runs, so a single goBack always undoes
   // exactly what that mutation is about to do. extra is a Partial, not the full ExtraResetFields, since
   // not every caller that needs one of these nine fields carried along needs all of them:
   // resetAllSettings passes every field (its own captureExtraResetFields, since resetSettings touches
-  // all of them), while the colors group's own randomize (see index.tsx's randomizeGroup) passes just
-  // foregroundCycleSpeed/backgroundCycleSpeed - the two ExtraResetFields it can actually touch now that
-  // cycle speed is one of its own reroll units - rather than dragging seven unrelated fields' current
-  // (unchanged) values along just to satisfy a full-object type. Every other caller still pushes a
-  // plain Look with no extra at all, same as before ExtraResetFields existed.
+  // all of them), while the colors group's own randomize (see useRandomizeActions.ts's randomizeGroup)
+  // passes just foregroundCycleSpeed/backgroundCycleSpeed - the two ExtraResetFields it can actually
+  // touch now that cycle speed is one of its own reroll units - rather than dragging seven unrelated
+  // fields' current (unchanged) values along just to satisfy a full-object type. Every other caller
+  // still pushes a plain Look with no extra at all, same as before ExtraResetFields existed.
   const pushHistory = useCallback(
     (extra?: Partial<ExtraResetFields>) => {
       // Capped at MAX_LOOK_HISTORY, oldest entry dropped first - this is a big part of what makes

@@ -13,7 +13,7 @@ export const MAX_MIRROR_LINES = 6
 // A UI-only "signed" view of the mirrorLines/mirrorAlternateColors pair - settings.mirrorLines is
 // always a non-negative magnitude (see setMirrorLines' own clamp in useSwirlSettings.tsx) and
 // mirrorAlternateColors is a wholly separate boolean, but the Focus twist gesture over 'mirror' (see
-// index.tsx's rotationGesture) already treats them together as one signed dial: negative means
+// useCanvasTwist.ts's rotationGesture) already treats them together as one signed dial: negative means
 // "alternating colors on", so dialing past 0 rolls into a mirrored bonus gear instead of dead-ending.
 // Factored out here so the Add/Remove mirror transport FABs (see index.tsx's addMirrorLine/
 // removeMirrorLine/maxMirrorLines/minMirrorLines) can walk the exact same scale a tap/long-press at a

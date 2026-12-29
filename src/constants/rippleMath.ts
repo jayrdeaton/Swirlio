@@ -1,6 +1,6 @@
 // Shared by the rings and zoom patterns, which are both "ripples travelling outward from the
 // epicenter". Both use 6 as their base ripple count - kept as one shared constant (rather than each
-// pattern picking its own) because index.tsx's pulse clock has to use the exact same count to keep
+// pattern picking its own) because useSwirlZoom.ts's pulse clock has to use the exact same count to keep
 // its lap duration in sync with what the patterns actually render.
 export const RIPPLE_BASE_COUNT = 6
 

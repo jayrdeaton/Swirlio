@@ -83,7 +83,7 @@ export function useRipplePatternGeometry({ radius, pulse, tightness, reversed, s
   const path = useDerivedValue(() => {
     const spacing = rippleSpacing(RIPPLE_BASE_COUNT, tightness.value)
     const modulus = rippleModulus(spacing, fixedSpacing ? MAX_RADIUS_TO_REFERENCE_RATIO : 1)
-    // pulse's own lap duration (index.tsx) is scaled by this same modulus, so this still reaches
+    // pulse's own lap duration (useSwirlZoom.ts) is scaled by this same modulus, so this still reaches
     // progress 1 - the visible radius - in the same wall-clock time regardless of tightness; only the
     // off-screen room beyond it grows or shrinks.
     const activePulse = pulse.value * modulus

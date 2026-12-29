@@ -112,7 +112,7 @@ describe('rippleModulus', () => {
   })
 
   // laps defaults to 1 - every pre-existing call site (RingsPattern/PolygonPattern/StarPattern with
-  // fixedSpacing off, and index.tsx's own pulse-duration calculation) relies on that default without
+  // fixedSpacing off, and useSwirlZoom.ts's own pulse-duration calculation) relies on that default without
   // passing the argument explicitly.
   it('defaults laps to 1, matching an explicit call with laps=1', () => {
     const spacing = rippleSpacing(6, 1.4)

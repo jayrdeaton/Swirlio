@@ -26,7 +26,7 @@ const TOP_RIGHT_ZONE_SLOP = 20
 // single-FAB footprint instead of staying sized for FABs that aren't there to reveal.
 const TOP_RIGHT_ZONE_HEIGHT_COLLAPSED = TOP_LEFT_ZONE_HEIGHT
 
-// Same 400ms as OnScreenControls' own TRANSPORT_LONG_PRESS_MS/index.tsx's LONG_PRESS_MS - one
+// Same 400ms as OnScreenControls' own TRANSPORT_LONG_PRESS_MS/useCanvasGestures.ts's LONG_PRESS_MS - one
 // consistent "how long is a hold" feel everywhere in the app, kept as its own local constant rather
 // than an import for the same reason those two don't share one either (see either's own comment).
 const LONG_PRESS_MS = 400
@@ -49,7 +49,7 @@ type EdgeRevealZonesProps = {
   // flight. Only wired to the top-left corner's own onPress below - the long-press bonus both it and the
   // bottom zone share (onRecenterEverything) deliberately leaves this alone; see that prop's own comment.
   onPause: () => void
-  // The exact same callback OnScreenControls' pauseFab long-press already fires (index.tsx's
+  // The exact same callback OnScreenControls' pauseFab long-press already fires (useResetActions.ts's
   // recenterEverything) - recentres AND reorients every point unconditionally, without touching frozen -
   // whatever's already playing keeps playing, just snapped back into place. Shared by the top-left
   // corner's and the bottom zone's own long press below, so a long hold either place reads as "put

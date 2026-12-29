@@ -24,7 +24,7 @@ export const TREBLE_ALPHA = onePoleAlpha(2000)
 // Converting to dB and normalizing across a plausible quiet-to-loud range is the same shape of
 // correction getByteFrequencyData's own minDecibels/maxDecibels used to apply for free. Untestable in
 // this environment (no way to feed real mic input here) - a first-pass calibration meant to be retuned
-// by ear on a real device, the same as every gesture-derived scale constant in index.tsx.
+// by ear on a real device, the same as every gesture-derived scale constant in useCanvasPinch.ts.
 export const MIN_DB = -60
 export const MAX_DB = -10
 export function rmsToUnit(rms: number): number {

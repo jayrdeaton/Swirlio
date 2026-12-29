@@ -28,11 +28,11 @@ export function SwirlResetProvider({ children }: { children: React.ReactNode }) 
 
 // Called once from SwirlScreen (the only place the real SharedValues live) to hand its own reset
 // implementations to whichever reset button ends up pressed. resetPattern/resetMirror are each
-// expected to reset BOTH that target's rotation and its position back to center - see index.tsx's own
+// expected to reset BOTH that target's rotation and its position back to center - see useResetActions.ts's own
 // resetPattern/resetMirror, which is what actually gets passed in here - not just one or the other; a
 // tap-to-recenter gesture used to cover position on its own, but these buttons are now the only way to
 // reach either half, so each has to do the whole job. resetGravity has no rotation to square up (the
-// well has no orientation of its own) - it's purely index.tsx's own resetGravityPosition, recentring
+// well has no orientation of its own) - it's purely useGravityWell.ts's own resetGravityPosition, recentring
 // the gravity handle and handing control back to tilt. A missing provider is a silent no-op rather
 // than a throw - unlike useSwirlSettings, nothing here is essential data a caller can't function
 // without, and it keeps tests that render SwirlScreen alone (no root layout, no provider) from needing

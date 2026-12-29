@@ -19,7 +19,7 @@ const NORMALIZE_RADIANS = Math.PI / 4
 // deadzone this small (~1.1°) is well under any deliberate tilt but comfortably clears typical
 // stationary sensor noise, so it changes nothing about how tilting the device actually feels.
 const TILT_NOISE_DEADZONE = 0.03
-// Shared with index.tsx's own effectiveGravityCenterX/Y, which deliberately eases with this exact
+// Shared with useGravityWell.ts's own effectiveGravityCenterX/Y, which deliberately eases with this exact
 // same feel on a manual-to-tilt handoff - see that call site's own comment for why.
 export const TILT_EASE_SPRING = { damping: 20, stiffness: 90 } as const
 
@@ -33,7 +33,7 @@ function applyDeadzone(ratio: number, deadzone: number): number {
 }
 
 // Tilt's own raw signal, in two shapes: gravityCenterX/Y (the eased, screen-edge-scaled pair) is what
-// index.tsx/useEpicenter.ts feed into whichever draggable point (pattern epicentre, mirror anchor,
+// useGravityWell.ts/useEpicenter.ts feed into whichever draggable point (pattern epicentre, mirror anchor,
 // gravity handle) is currently pulling on it, `maxOffset` expressed in the same fraction-of-window
 // units the drag physics itself uses (pass SCREEN_EDGE_OFFSET from useDragPointPhysics.ts) so a full
 // tilt parks a point right at the real screen edge - the same one every draggable point in the app now

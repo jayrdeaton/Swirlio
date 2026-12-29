@@ -48,7 +48,7 @@ export const CONTROL_GROUP_BOTTOM_SHEET_HEIGHT = 200
 // reaching it. With this off, canvas gestures pass straight through the (invisible) backdrop and the
 // sheet just stays open while you fine-tune. The tradeoff is real: this disables @rific/drawer's own
 // backdrop-tap-to-dismiss entirely, since that gesture is gated on `open && blockingBackdrop` - but a
-// tap on the exposed canvas still closes the sheet, just via index.tsx's own tap gesture rather than
+// tap on the exposed canvas still closes the sheet, just via useCanvasGestures.ts's own tap gesture rather than
 // the backdrop's: handleCanvasTap treats an open drawer as chrome to dismiss first, the same way it
 // already treated the on-screen controls, so a plain tap on the canvas closes the sheet (and hides the
 // controls) without also swapping colors underneath it. That's on top of two other explicit,

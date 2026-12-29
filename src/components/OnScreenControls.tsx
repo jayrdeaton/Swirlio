@@ -28,7 +28,7 @@ import { ParticleIcon } from './ParticleIcon'
 import { PatternIcon } from './PatternIcon'
 
 const FAB_EDGE_MARGIN = 16
-// Matches the canvas's own two-finger/long-press gesture threshold (see index.tsx's LONG_PRESS_MS) -
+// Matches the canvas's own two-finger/long-press gesture threshold (see useCanvasGestures.ts's LONG_PRESS_MS) -
 // one consistent "how long is a hold" feel everywhere in the app. Shared by every transport-row FAB that
 // layers a hold on top of its ordinary tap - skip-previous (onResetAllSettings), mirror mode's own
 // background/foreground pair (onCycleBackgroundTwoTone/onGrowForeground), forward (onGoForwardBatch), Cycle line type (reset to solid),
@@ -133,18 +133,18 @@ type OnScreenControlsProps = {
   visible: boolean
   // Which point(s) the one-finger drag/twist currently apply to - a plain Set, any combination of
   // pattern/mirror/gravity. 'mirror' is always selectable here regardless of mirrorLines (see
-  // index.tsx's own mirrorAvailable comment) - a drag targeting it while there's no actual wedge yet
+  // useSwirlRotation.ts's own mirrorAvailable comment) - a drag targeting it while there's no actual wedge yet
   // falls back to moving the pattern epicentre instead (see useEpicenter.ts's own targetsPattern/
   // targetsMirror fallback), same "pre-arm ahead of having anything to act on" reasoning as Mirror
   // gap/rotation speed already get at 0 lines.
   activeTargets: ReadonlySet<GestureTarget>
-  // True whenever the back/forward look-history stack (see index.tsx's lookHistory) is empty - there's
+  // True whenever the back/forward look-history stack (see useLookHistory.tsx's lookHistory) is empty - there's
   // nothing for a "back" to undo to yet. Forward has no equivalent disabled state: a tweak is always
   // possible regardless of history, it's only ever back that can run out of somewhere to go.
   backDisabled: boolean
   // Corner Pause/Play - see the pauseFab's own comment further down for what "frozen" actually means
   // (every speed forced to 0, not a mode-scoped thing). onToggleFrozen is the only way to set it from
-  // here; index.tsx's own release handlers (a live rotation/zoom/mirror-cycle drag) are the only other
+  // here; the motion hooks' own release handlers (a live rotation/zoom/mirror-cycle drag) are the only other
   // way it ever changes, clearing it back off rather than fighting a still-frozen 0.
   frozen: boolean
   onToggleFrozen: () => void
@@ -158,20 +158,20 @@ type OnScreenControlsProps = {
   // Holding still on a fanned-out wedge past TRANSPORT_LONG_PRESS_MS, without releasing - a bonus
   // layered onto the same drag as onSelectGestureTarget, the same tap/hold-does-something-else
   // convention every other long press in this file already uses, just reached through the picker's own
-  // drag instead of a second, separate FAB. index.tsx's randomizeGestureTarget straight through.
+  // drag instead of a second, separate FAB. useRandomizeActions.ts's randomizeGestureTarget straight through.
   onRandomizeGestureTarget: (target: GestureTarget) => void
-  // index.tsx's own revealControls, the exact same one EdgeRevealZones already calls - fanGesture's own
-  // onBegin fires this unconditionally (see handleFanBegin further down), so a press-drag-release
-  // started while the real controls are hidden brings the fan itself into view for the duration of the
-  // pick instead of staying a blind, haptics-only guess. Calling it while already visible is still fine
-  // to do every time, not just harmless: it also resets index.tsx's own idle-hide countdown (see
-  // revealControls' own activityEpoch bump), which is exactly what should happen at the start of any
-  // fresh pick, not just the first one from hidden.
+  // useControlsVisibility.ts's own revealControls, the exact same one EdgeRevealZones already calls -
+  // fanGesture's own onBegin fires this unconditionally (see handleFanBegin further down), so a
+  // press-drag-release started while the real controls are hidden brings the fan itself into view for
+  // the duration of the pick instead of staying a blind, haptics-only guess. Calling it while already
+  // visible is still fine to do every time, not just harmless: it also resets useControlsVisibility.ts's
+  // own idle-hide countdown (see revealControls' own activityEpoch bump), which is exactly what should
+  // happen at the start of any fresh pick, not just the first one from hidden.
   onReveal: () => void
-  // Whether the gesture-target fan is spread out - lifted up and controlled by index.tsx (rather than
-  // local state in here) purely so its own idle-fade effect can see it and suspend the auto-hide timer
-  // while it's open: picking a target is deliberate, "not touching anything" time that shouldn't read
-  // as idle. This component still owns every place the value actually changes (see
+  // Whether the gesture-target fan is spread out - lifted up and controlled by useControlsVisibility.ts
+  // (rather than local state in here) purely so its own idle-fade effect can see it and suspend the
+  // auto-hide timer while it's open: picking a target is deliberate, "not touching anything" time that
+  // shouldn't read as idle. This component still owns every place the value actually changes (see
   // onGestureFanOpenChange).
   gestureFanOpen: boolean
   onGestureFanOpenChange: (open: boolean) => void
@@ -194,7 +194,7 @@ type OnScreenControlsProps = {
   onCycleBackgroundTwoTone: () => void
   onRandomizeForeground: () => void
   onGrowForeground: () => void
-  // Pattern mode's pair - onCycleShape reuses index.tsx's existing nextPattern; onCycleLineType is the
+  // Pattern mode's pair - onCycleShape reuses useLookHotKeys.ts's existing nextPattern; onCycleLineType is the
   // one on-canvas way to change dash style at all, since 'line' has no GestureTarget of its own. Both
   // carry a long-press bonus too, same tap/hold-does-something-else convention every other transport
   // FAB with a long press already uses: onCycleShape's is onCycleSides (cycles the polygon's own
@@ -208,7 +208,7 @@ type OnScreenControlsProps = {
   // Particles mode's own pair - both slots now share the exact tap-replaces/hold-grows shape mirror
   // mode's own randomize/grow color pair above already establishes (onRandomizeParticleColors/
   // onGrowParticleColors), just one pointed at particleShapes and the other at particleColors - see
-  // index.tsx's own nextParticleShape/growParticleShapes/randomizeParticleColors/growParticleColors.
+  // useLookHotKeys.ts's own nextParticleShape/growParticleShapes/randomizeParticleColors/growParticleColors.
   onCycleParticleShape: () => void
   onGrowParticleShapes: () => void
   onRandomizeParticleColors: () => void
@@ -220,13 +220,13 @@ type OnScreenControlsProps = {
   // push/pull toggle is what fills that slot instead, a plain sign flip. Rendered as a stateful
   // toggle reflecting current polarity, not a one-shot action. gravityRepelling is just
   // settings.gravity < 0. Native still has a full, gesture-driven way to flip polarity too (the
-  // gravity-targeting pinch sweeping through 0 - see index.tsx's own PINCH_SCALE_TO_GRAVITY_SCALE),
+  // gravity-targeting pinch sweeping through 0 - see useCanvasPinch.ts's own PINCH_SCALE_TO_GRAVITY_SCALE),
   // which is exactly why native's own slotA is free for tilt control instead of needing this button.
   gravityRepelling: boolean
   onReverseGravity: () => void
   // The collapse toggle's own long-press bonus while expanded (chevron-up) - see its own onLongPress
-  // comment further down. index.tsx's hideControls straight through, the same function EdgeRevealZones'
-  // onReveal/revealControls pair undoes.
+  // comment further down. useControlsVisibility.ts's hideControls straight through, the same function
+  // EdgeRevealZones' onReveal/revealControls pair undoes.
   onHideControls: () => void
 }
 
@@ -237,7 +237,7 @@ type OnScreenControlsProps = {
 // this row - that lives in the top-left corner instead (see pauseFab further down), since it's a
 // single global toggle that stops everything at once rather than a mode-scoped action a live drag
 // already covers per-target (rotation/zoom stop by releasing an outer-field drag slowly or two-finger
-// long-pressing the canvas itself - see useEpicenter.ts/index.tsx's stopAndSnapGesture). And, unlike
+// long-pressing the canvas itself - see useEpicenter.ts/useCanvasGestures.ts's stopAndSnapGesture). And, unlike
 // the trigger stack below, none of this row is kept reachable while a sheet is open: it fades out
 // together with the pause FAB instead (see sheetFadeStyle below), since the bottom sheet ends up
 // covering it either way. Everything else -
@@ -279,13 +279,13 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
   // own action once immediately on long-press, then again every HOLD_REPEAT_MS for as long as the
   // hold continues - and, since the library hook fires its own selection() pulse on every one of
   // those calls (not just the first), cycleSides/onGoForwardBatch no longer need an explicit haptic
-  // call of their own; see their own comments in index.tsx.
+  // call of their own; see their own comments in useLookHotKeys.ts and useRandomizeActions.ts.
   const cycleSidesHold = useHoldToRepeat(onCycleSides, HOLD_REPEAT_MS)
   const goForwardBatchHold = useHoldToRepeat(onGoForwardBatch, HOLD_REPEAT_MS)
   // Mirror mode's own long-press-and-hold pair - background keeps re-flipping a black/white pair's own
-  // order (see index.tsx's cycleBackgroundTwoTone), foreground keeps appending another random color
+  // order (see useLookHotKeys.ts's cycleBackgroundTwoTone), foreground keeps appending another random color
   // (see growForeground) - both "keep going while held" the same way cycleSidesHold above does, same
-  // free per-tick haptic pulse included. index.tsx's own MAX_RAINBOW_SOUP_COLORS cap is what keeps
+  // free per-tick haptic pulse included. useLookHotKeys.ts's own MAX_RAINBOW_SOUP_COLORS cap is what keeps
   // growForeground safe to call on a timer without growing the list forever.
   const cycleBackgroundTwoToneHold = useHoldToRepeat(onCycleBackgroundTwoTone, HOLD_REPEAT_MS)
   const growForegroundHold = useHoldToRepeat(onGrowForeground, HOLD_REPEAT_MS)
@@ -389,14 +389,14 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
   // Particles down to 0 beads, or pinching Gravity to 0, turns the layer off, and the target has to
   // stay put for the next twist or pinch to bring it back (Mirror has its own switch, so 0 lines is
   // still on). It also keeps the fan showing what the primary FAB shows; the
-  // wedge leaves once something else is picked (index.tsx moves the active target off a switched-off
+  // wedge leaves once something else is picked (useGestureTargets.ts moves the active target off a switched-off
   // layer itself when a sheet closes).
   //
   // Frozen while the fan is open, as a joined key so an unchanged list keeps the same array: a drag
   // live-selects wedges as it crosses them, so with an off layer active, crossing onto another wedge
   // would drop the off one and slide every other wedge under the finger. Catching up only once the fan
   // has closed means the change lands while every wedge is retracted onto the primary FAB anyway.
-  // Adjusted during render, the same "state from the previous render" shape index.tsx's sheet
+  // Adjusted during render, the same "state from the previous render" shape useGestureTargets.ts's sheet
   // override uses.
   const liveFanTargetsKey = GESTURE_TARGET_ORDER.filter((target) => activeTargets.has(target) || isGestureTargetOn(target, settings)).join(',')
   const [fanTargetsKey, setFanTargetsKey] = useState(liveFanTargetsKey)
@@ -413,7 +413,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
   const { selection: hapticSelection, notification: hapticNotification } = useVibration()
   const playTypewriter = useTypewriterSound()
   const playShutter = useShutterSound()
-  // Same haptic+sound pairing as index.tsx's own selection/notification wrap: the gesture-target fan
+  // Same haptic+sound pairing as useCanvasFeedback.ts's own selection/notification wrap: the gesture-target fan
   // below is a Gesture.Pan(), not a Pressable/FAB, so it never goes through FeedbackSoundBridge's
   // automatic sound wiring the way ordinary FABs in this file do.
   const selection = useCallback(() => {
@@ -588,7 +588,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
   const fanGesture = Gesture.Pan()
     .maxPointers(1)
     .onBegin(() => {
-      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+      // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
       fanZone.value = -1
       scheduleOnRN(callWorkletCallback, fanBeginKey)
     })
@@ -607,7 +607,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
       const centerDistance = Math.sqrt(event.translationX * event.translationX + event.translationY * event.translationY)
       const nextZone = nearestDistance <= FAN_CAPTURE_RADIUS_PX ? fanWedgeOffsets[nearestIndex].zone : centerDistance <= FAN_CENTER_RADIUS_PX ? -1 : -2
       if (nextZone !== fanZone.value) {
-        // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in index.tsx
+        // eslint-disable-next-line react-hooks/immutability -- SharedValue, see resetRotation's comment in useSwirlRotation.ts
         fanZone.value = nextZone
         scheduleOnRN(callWorkletCallback, fanZoneChangedKey, nextZone)
       }
@@ -710,16 +710,17 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
   // would otherwise still catch the occasional touch meant for that button.
   //
   // "Frozen" forces every speed-driven value (rotation/mirror-rotation/zoom/colour-cycle speed) to a
-  // hard 0 without touching the sliders they came from (see index.tsx's own frozen-aware effective
-  // values), so Play always resumes exactly whatever the sliders already said, not whatever the frame
-  // happened to be paused on. Starting a fresh rotation/mirror-rotation/zoom/mirror-cycle drag clears
-  // frozen back off on its own release (see index.tsx's own release handlers) - a screen gesture
-  // always wins over a stale pause rather than getting silently zeroed back out by it, so Pause is a
-  // deliberate "stop everything for now," not a lock on the canvas.
+  // hard 0 without touching the sliders they came from (see useEffectiveSwirlValues.ts's own
+  // frozen-aware effective values), so Play always resumes exactly whatever the sliders already said,
+  // not whatever the frame happened to be paused on. Starting a fresh
+  // rotation/mirror-rotation/zoom/mirror-cycle drag clears frozen back off on its own release (see
+  // useEffectiveSwirlValues.ts's own frozen comment) - a screen gesture always wins over a stale pause
+  // rather than getting silently zeroed back out by it, so Pause is a deliberate "stop everything for
+  // now," not a lock on the canvas.
   //
   // onLongPress is a bonus on top of the ordinary pause/resume tap - the same tap/hold-does-something-
   // else convention every other long-press-carrying FAB in this file already uses - recentring AND
-  // reorienting every point at once (see index.tsx's own recenterEverything), unconditionally rather
+  // reorienting every point at once (see useResetActions.ts's own recenterEverything), unconditionally rather
   // than scoped to whichever gesture target happens to be active. "Pause everything" and "put everything back" read as one matched pair on the same
   // button, the on-canvas equivalent of the settings sheet's own Reset all - minus the persisted
   // settings that one also touches.
@@ -754,11 +755,11 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
       unconditionally covers both, rather than only the "hide" direction leaving the "reveal" direction
       to silently leave a sheet open behind the now-visible triggers. Doubles as another way to dismiss
       a sheet, alongside re-tapping the open group's own trigger below and a plain tap on the exposed
-      canvas (see index.tsx's handleCanvasTap and topSheet/bottomSheet's own blockingBackdrop comment in
+      canvas (see useCanvasGestures.ts's handleCanvasTap and topSheet/bottomSheet's own blockingBackdrop comment in
       controlGroups.tsx for why the backdrop itself doesn't do this). closeGroupSheet no-ops harmlessly
       when nothing's open. onLongPress always collapses AND hides the whole overlay in one hold -
       onHideControls, the same state index.tsx's own edge-reveal zones bring back (see EdgeRevealZones/
-      index.tsx's hideControls/revealControls) - regardless of whether the siblings were already
+      useControlsVisibility.ts's hideControls/revealControls) - regardless of whether the siblings were already
       expanded or collapsed: this used to fall back to randomizeGroup('settings') while already
       collapsed instead (the cog's own long press already covers that while expanded), but that left no
       way to hide everything at all without first re-expanding the stack, which defeats the point of
@@ -817,32 +818,32 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
 
   // The transport row's two contextual slots (see the props' own comments) - content is driven purely
   // by activeTargets, independent of which settings sheet happens to be open. activeTargets is always
-  // exactly one target (selectGestureTarget always replaces the whole set - see index.tsx), so exactly
-  // one branch below ever applies.
+  // exactly one target (selectGestureTarget always replaces the whole set - see useGestureTargets.ts),
+  // so exactly one branch below ever applies.
   let slotA: React.ReactNode = null
   let slotB: React.ReactNode = null
   if (activeTargets.has('mirror')) {
-    // mirrorLines itself lives entirely on the Focus twist gesture now (see index.tsx's own
+    // mirrorLines itself lives entirely on the Focus twist gesture now (see useCanvasTwist.ts's own
     // rotationGesture), which freed this pair up for foreground/background color actions instead of a
     // second, redundant way to dial the same count. Neither has a boundary to hit (a fresh random hue
     // and a black/white flip are always reachable), so - unlike the old +/- pair - these are plain
     // always-enabled solid FABs, no disableableSmallFabWrapper/BlurView needed.
     //
     // Left (background): tap alternates a solid black/white; long-press-and-hold manages a real
-    // two-color pair instead, strobing while held - see index.tsx's own alternateBackground/
+    // two-color pair instead, strobing while held - see useLookHotKeys.ts's own alternateBackground/
     // cycleBackgroundTwoTone for the full mechanism. 'circle-half-full' reads as "black and white"
     // directly, the same reason mirror's own icon above is a literal mirror glyph rather than an
     // abstract stand-in.
     slotA = <FAB testID='fab-alternate-background' icon={resolveIcon('circle-half-full')} size='small' color={solidFabColor} style={[solidFabStyle, solidFabSizeSmall]} onPress={onAlternateBackground} onLongPress={cycleBackgroundTwoToneHold.onLongPress} delayLongPress={TRANSPORT_LONG_PRESS_MS} onPressOut={cycleBackgroundTwoToneHold.onPressOut} />
     // Right (foreground): tap picks one fresh random hue; long-press-and-hold keeps appending another
-    // on top of whatever's there - the "rainbow soup" half of the pair (see index.tsx's own
+    // on top of whatever's there - the "rainbow soup" half of the pair (see useLookHotKeys.ts's own
     // randomizeForeground/growForeground). 'palette' rather than the Colors sheet's own 'dice-multiple'
     // Randomize glyph (ControlGroupTopSheetContent) - this row already has a dedicated dice elsewhere in
     // the fan, so a second dice here read as ambiguous about which of the many randomizable things it
     // touched; a palette glyph reads as color specifically.
     slotB = <FAB testID='fab-randomize-foreground' icon={resolveIcon('palette')} size='small' color={solidFabColor} style={[solidFabStyle, solidFabSizeSmall]} onPress={onRandomizeForeground} onLongPress={growForegroundHold.onLongPress} delayLongPress={TRANSPORT_LONG_PRESS_MS} onPressOut={growForegroundHold.onPressOut} />
   } else if (activeTargets.has('pattern')) {
-    // Cycle shape reuses index.tsx's existing nextPattern (already reachable via a two-finger canvas
+    // Cycle shape reuses useLookHotKeys.ts's existing nextPattern (already reachable via a two-finger canvas
     // tap); cycle line type is the only on-canvas way to reach dash style at all - 'line' has no
     // GestureTarget of its own, so this rides along on pattern mode instead of a mode of its own. Each
     // shows the *current* selection (the exact shape/dash it'll advance from on the next press) rather
@@ -862,9 +863,9 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
         onPress={onCycleLineType}
         // A shortcut back to the default solid line without opening the Line sheet at all, unlike its
         // own Reset button (see ControlGroupTopSheetContent's 'line' branch), which resets a wider set
-        // of fields (fixed spacing/stroke width/tightness too). Threaded through index.tsx (rather than
+        // of fields (fixed spacing/stroke width/tightness too). Threaded through useLookHotKeys.ts (rather than
         // calling setDashStyle directly off useSwirlSettings the way this used to) so it can join the
-        // same undo stack every other hot key in this file does - see index.tsx's resetLineToSolid.
+        // same undo stack every other hot key in this file does - see useLookHotKeys.ts's resetLineToSolid.
         onLongPress={onResetLineToSolid}
         delayLongPress={TRANSPORT_LONG_PRESS_MS}
       />
@@ -896,7 +897,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
     // back to the polarity flip on web, where tilt never can (see isWeb's own comment and
     // useTiltGravityCenter.ts's Platform.OS === 'web' bail-out) - an empty slot there would waste the
     // spot on nothing. Native doesn't need the polarity fallback: it already has a full, gesture-
-    // driven way to flip the sign (the gravity-targeting pinch sweeping through 0 - see index.tsx's
+    // driven way to flip the sign (the gravity-targeting pinch sweeping through 0 - see useCanvasPinch.ts's
     // own PINCH_SCALE_TO_GRAVITY_SCALE/GRAVITY_ZERO_STICKY_ZONE), so tilt control gets the slot there
     // instead of a redundant second way to do the same flip. Same icon/setting as the Tilt control
     // toggle in the gravity group's own top sheet (see ControlGroupTopSheetContent) - reachable
@@ -913,7 +914,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
     slotB = <GlassToggleFab icon='eye' testID='fab-gravity-marker-visible' active={settings.gravityMarkerVisible} onPress={() => setGravityMarkerVisible(!settings.gravityMarkerVisible)} />
   } else if (activeTargets.has('crop')) {
     // Same shape as the gravity branch above: two real toggles, not one-shot actions - cropRadius/
-    // holeRadius themselves live on this target's pinch/twist instead (see index.tsx's own
+    // holeRadius themselves live on this target's pinch/twist instead (see useCanvasPinch.ts's own
     // targetsCropPinch/targetsCropRotation), so the flanking pair is free for their own shape toggles.
     // Same icons as the Crop/Line sheet's own copies (see ControlGroupTopSheetContent), which read/
     // write the exact same persisted cropShaped/holeShaped settings.
@@ -922,7 +923,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
   } else if (activeTargets.has('particles')) {
     // Both slots now share the exact tap-replaces/hold-grows shape mirror mode's own randomize/grow
     // color pair already established for foregroundColors - slotA points that same pair at
-    // particleShapes instead, slotB (just below) at particleColors - see index.tsx's own
+    // particleShapes instead, slotB (just below) at particleColors - see useLookHotKeys.ts's own
     // nextParticleShape/growParticleShapes/randomizeParticleColors/growParticleColors.
     slotA = <FAB testID='fab-cycle-particle-shape' icon={cycleParticleShapeIcon} size='small' color={solidFabColor} style={[solidFabStyle, solidFabSizeSmall]} onPress={onCycleParticleShape} onLongPress={growParticleShapesHold.onLongPress} delayLongPress={TRANSPORT_LONG_PRESS_MS} onPressOut={growParticleShapesHold.onPressOut} />
     slotB = <FAB testID='fab-randomize-particle-colors' icon={resolveIcon('palette')} size='small' color={solidFabColor} style={[solidFabStyle, solidFabSizeSmall]} onPress={onRandomizeParticleColors} onLongPress={growParticleColorsHold.onLongPress} delayLongPress={TRANSPORT_LONG_PRESS_MS} onPressOut={growParticleColorsHold.onPressOut} />
@@ -943,7 +944,8 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
           {/* Back/forward flank the whole gesture-target cluster (rather than sitting right against it) -
           a media-player-style transport bar bookending the group, skipping through the same undo stack
           a Randomize tap and a shake also push onto (see
-          pushHistoryAndReroll/goBack/goForward/goForwardBatch in index.tsx) - either one is just as
+          pushHistoryAndReroll/goForward/goForwardBatch in useRandomizeActions.ts, goBack in
+          useLookHistory.tsx) - either one is just as
           undoable via back as a forward tweak is. Grouped into its own row (rather than
           two direct children of the transport row) so fanFlanksStyle can fade this whole flank as one
           unit while the fan is open - see its own comment. Disabled treatment (no history to go back
@@ -968,14 +970,14 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
             {/* Slot B - see slotA/slotB's own comment above for the full mode table this renders from. */}
             {slotB}
             {/* onLongPress is a bonus gesture layered on the same FAB as forward's ordinary
-            tap-to-tweak (see goForward/goForwardBatch in index.tsx for the one-tweak-vs-several
+            tap-to-tweak (see goForward/goForwardBatch in useRandomizeActions.ts for the one-tweak-vs-several
             distinction) - same onPress/onLongPress mutual exclusivity every other long-press-carrying
             FAB in this file relies on, and never
             disabled: a tweak is always possible regardless of how much history back has to work
             with. Keeps tweaking every HOLD_REPEAT_MS for as long as it's held (see
             goForwardBatchHold/useHoldToRepeat's own comment) rather than firing just once - each tick
             is still its own onGoForwardBatch call, so it still pushes its own undo entry same as a
-            single long-press always did (see index.tsx's pushHistoryAndReroll), meaning a hold that
+            single long-press always did (see useRandomizeActions.ts's pushHistoryAndReroll), meaning a hold that
             flew past the look you actually wanted is still just a few taps of "back" away. */}
             <FAB testID='fab-skip-next' icon={resolveIcon('skip-next')} size='small' color={solidFabColor} style={[solidFabStyle, solidFabSizeSmall]} onPress={onGoForward} onLongPress={goForwardBatchHold.onLongPress} delayLongPress={TRANSPORT_LONG_PRESS_MS} onPressOut={goForwardBatchHold.onPressOut} />
           </Animated.View>
@@ -990,7 +992,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
       reachable regardless of `visible` is to not be a descendant of the thing gating on it at all.
       Reachability is only half of it, though: fanGesture's own onBegin also calls onReveal (see that
       prop's own comment) the instant a press lands here, so a pick started from fully hidden still
-      brings the fan itself into view for as long as gestureFanOpen stays true (index.tsx's own idle-hide
+      brings the fan itself into view for as long as gestureFanOpen stays true (useControlsVisibility.ts's own idle-hide
       effect is suspended for exactly that reason), then lets it fade back out on its own once released -
       visible while you're actually choosing, gone again once you're not, rather than a permanent
       "controls are back" the way tapping an edge-reveal zone means. index.tsx renders EdgeRevealZones

@@ -33,7 +33,7 @@ const GATHER_LONG_PRESS_MS = 400
 // keeps this critically damped - see applySpringForce's own comment in particleMath.ts for why that
 // specific relationship is what makes a bead actually arrive and settle at the touch point instead of
 // orbiting around it. Retune by feel on a real device, same disclaimer as every other
-// gesture-calibration constant in this codebase (see index.tsx's own PINCH_SCALE_TO_*_SCALE comments
+// gesture-calibration constant in this codebase (see useCanvasPinch.ts's own PINCH_SCALE_TO_*_SCALE comments
 // for the fullest version of it).
 const GATHER_STIFFNESS = 400
 const GATHER_DAMPING = 2 * Math.sqrt(GATHER_STIFFNESS)
@@ -168,7 +168,7 @@ function makeInitialFloatArray(seed: (index: number) => number): Float32Array {
 // KaleidoscopeCopy.tsx - see this file's own top comment for why this hook stops at plain physics
 // numbers rather than building the beads' own Skia paths itself. Lives in index.tsx (not Spiral.tsx):
 // this hook owns two live gestures of its own (particlePanGesture/particleGatherGesture), which need
-// to be composed into index.tsx's own composedGesture the same way useEpicenter's panGesture/
+// to be composed into useCanvasGestures.ts's own composedGesture the same way useEpicenter's panGesture/
 // longPressGesture already are.
 //
 // Particles have no epicentre of their own - every position here (px[i]/py[i], touchTargetX/Y,
@@ -196,13 +196,13 @@ export function useParticleField(
   // are, with nothing to keep in sync by hand.
   gravity: SharedValue<number>,
   bounceFriction: SharedValue<number>,
-  // The exact same shared gravity well point the pattern/mirror epicentre already reacts to (index.tsx's
-  // own effectiveGravityCenterX/Y) - see particleMath.ts's own applyGravityAndFriction comment for why
-  // beads are pulled/pushed by this well too. Fraction-of-window-relative-to-center, same convention as
-  // epicenterX/Y - but unlike epicenterX/Y itself, this is the ONLY thing particles and the pattern
-  // share positionally (see this hook's own top comment): particles have no origin of their own to
-  // offset by, so this converts straight to pixels with no epicentre subtraction - see the frame
-  // callback's own gravityLocalX/Y comment.
+  // The exact same shared gravity well point the pattern/mirror epicentre already reacts to
+  // (useGravityWell.ts's own effectiveGravityCenterX/Y) - see particleMath.ts's own
+  // applyGravityAndFriction comment for why beads are pulled/pushed by this well too.
+  // Fraction-of-window-relative-to-center, same convention as epicenterX/Y - but unlike epicenterX/Y
+  // itself, this is the ONLY thing particles and the pattern share positionally (see this hook's own top
+  // comment): particles have no origin of their own to offset by, so this converts straight to pixels
+  // with no epicentre subtraction - see the frame callback's own gravityLocalX/Y comment.
   gravityCenterX: SharedValue<number>,
   gravityCenterY: SharedValue<number>,
   // Every bead's own collision radius for the pairwise bounce pass below (see the frame callback's own
@@ -393,7 +393,7 @@ export function useParticleField(
     })
 
   // The held-still counterpart to particlePanGesture above - siblings watching the same physical
-  // touch under index.tsx's own Gesture.Simultaneous, not exclusive with it, the exact same
+  // touch under useCanvasGestures.ts's own Gesture.Simultaneous, not exclusive with it, the exact same
   // relationship useEpicenter.ts's own panGesture/longPressGesture already have. If the touch keeps
   // moving after the gather grabs on, particlePanGesture's own onUpdate keeps updateTouchTarget live
   // for free - nothing here has to hand off tracking.

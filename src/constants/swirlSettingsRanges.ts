@@ -58,9 +58,9 @@ export const DEFAULT_BOUNCE_FRICTION = 1
 // value, longer visible" holds smoothly all the way down to 0, rather than a plain seconds-of-delay
 // field where 0 ("off") would have to sit right next to the shortest numeric delay and jump straight
 // to the longest as the slider moves away from it. 0 is a deliberate toy extreme (never auto-hides at
-// all, left visible until an explicit gesture dismisses it - see index.tsx's own hideControls call
-// sites), not a bug; 5 hides as quickly as this control ever will. See controlsAutoHideDelayMs below
-// for how this converts to an actual setTimeout duration.
+// all, left visible until an explicit gesture dismisses it - see useControlsVisibility.ts's own
+// hideControls call sites), not a bug; 5 hides as quickly as this control ever will. See
+// controlsAutoHideDelayMs below for how this converts to an actual setTimeout duration.
 export const MIN_CONTROLS_AUTO_HIDE_SPEED = 0
 export const MAX_CONTROLS_AUTO_HIDE_SPEED = 5
 export const DEFAULT_CONTROLS_AUTO_HIDE_SPEED = 1
@@ -69,10 +69,10 @@ export const DEFAULT_CONTROLS_AUTO_HIDE_SPEED = 1
 // other "round" base and quietly shifting what a fresh install (or an existing save with no persisted
 // controlsAutoHideSpeed) actually does.
 export const CONTROLS_AUTO_HIDE_BASE_MS = 5000
-// Shared by index.tsx (the actual idle-fade setTimeout) and the settings slider's own seconds readout,
-// so both agree on exactly the same number rather than each reimplementing this division. null means
-// "off" - the speed-0 extreme, where there's no delay to compute at all because the idle-fade timer
-// never fires in the first place (see index.tsx's own effect).
+// Shared by useControlsVisibility.ts (the actual idle-fade setTimeout) and the settings slider's own
+// seconds readout, so both agree on exactly the same number rather than each reimplementing this
+// division. null means "off" - the speed-0 extreme, where there's no delay to compute at all because the
+// idle-fade timer never fires in the first place (see useControlsVisibility.ts's own effect).
 export function controlsAutoHideDelayMs(speed: number): number | null {
   return speed > 0 ? CONTROLS_AUTO_HIDE_BASE_MS / speed : null
 }
@@ -93,7 +93,7 @@ export function controlsAutoHideDelayMs(speed: number): number | null {
 // a negative value correctly, so re-enabling it here was just reopening the range - see gravity mode's
 // own "reverse push/pull" transport button (OnScreenControls.tsx) - a one-tap flip - the slider (see
 // ControlGroupBottomSheetContent's snapToZero) can reach it too by dragging through, and so can the
-// gravity-targeting pinch gesture itself (see index.tsx's own GRAVITY_ZERO_STICKY_ZONE).
+// gravity-targeting pinch gesture itself (see useCanvasPinch.ts's own GRAVITY_ZERO_STICKY_ZONE).
 export const MAX_GRAVITY = 5
 export const MIN_GRAVITY = -MAX_GRAVITY
 export const DEFAULT_GRAVITY = 0
@@ -176,12 +176,12 @@ export const DEFAULT_PARTICLE_BORDER_COLORS = ['#000000']
 export const DEFAULT_BACKGROUND_COLORS = ['#000000']
 export const DEFAULT_FOREGROUND_COLORS = ['#FFFFFF']
 // How many entries a color list's own "hold the + to keep adding" grow action (see
-// useColorListFabs.tsx's own growColors, and index.tsx's own growForeground/growParticleColors
+// useColorListFabs.tsx's own growColors, and useLookHotKeys.ts's own growForeground/growParticleColors
 // transport-row equivalents) will keep appending to foregroundColors/backgroundColors while held -
 // purely a backstop so a long hold can't grow the list without bound, not a limit the design itself
 // wants. Well above the 1-3 colors an ordinary reroll ever picks, so it still reads as a genuinely
-// wilder, hold-driven mode of its own. Shared here (not local to index.tsx, where it used to live)
-// since both index.tsx's own transport-row grow button and useColorListFabs' own drawer "+" now need
+// wilder, hold-driven mode of its own. Shared here (not local to useLookHotKeys.ts, where it used to live)
+// since both useLookHotKeys.ts's own transport-row grow button and useColorListFabs' own drawer "+" now need
 // to agree on the exact same cap for the exact same list - particleColors/particleBorderColors use
 // useParticleField.ts's own MAX_PARTICLE_COLOR_BUCKETS instead (see that constant's own comment for
 // why beads need a smaller, render-side-matched cap that foreground/background don't).

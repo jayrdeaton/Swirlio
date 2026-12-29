@@ -83,8 +83,8 @@ type SettingSliderProps = {
   // ControlGroupBottomSheetContent's own SPEED_ONCHANGE_THROTTLE_MS. Those are the only sliders that
   // also drive a continuously-*integrated* value (see onLiveValue's own comment): dropping frames of
   // React-render work never shows up as a visible gap for the level sliders that don't set this
-  // (the pattern just is whatever it currently is, live, each frame - see index.tsx's own comment on
-  // why manual-drag level values already read as smooth without help), but on a platform with no
+  // (the pattern just is whatever it currently is, live, each frame - see useSwirlSharedValues.ts's own
+  // comment on why manual-drag level values already read as smooth without help), but on a platform with no
   // separate UI thread to insulate the animation from render cost (react-native-web, see
   // useFrameCallback's own reasoning elsewhere in this codebase), a full re-render on every single
   // pixel of a fast drag can itself compete for the same thread the animation runs on and visibly
