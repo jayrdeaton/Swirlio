@@ -1,5 +1,5 @@
 import { callWorkletCallback } from '@rific/core'
-import { useEffect, useRef } from 'react'
+import { type ComponentRef, useEffect, useRef } from 'react'
 import { Platform, View } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
 import { SharedValue, useSharedValue } from 'react-native-reanimated'
@@ -158,7 +158,7 @@ export function useCanvasPinch({ activeTargets, basePulse, cropRadius, gravity, 
   // Scoped to this same ref (not window) so the web wheel-pinch effect below only ever fires over
   // the canvas - never while the pointer is over the on-screen FAB controls or the settings sheets,
   // which are separate elements outside this subtree. Matches where pinchGesture itself is scoped.
-  const canvasRef = useRef<View>(null)
+  const canvasRef = useRef<ComponentRef<typeof View>>(null)
 
   const pinchGesture = Gesture.Pinch()
     .onStart(() => {
