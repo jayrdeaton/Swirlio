@@ -158,7 +158,7 @@ export type SwirlSettings = {
   // resetSettings below, which carries it over on reset the same way).
   gravityMarkerVisible: boolean
   // Gates the shared HapticSettingsContext flag every haptic call site in the app already reads
-  // through - see _layout.tsx's HapticsSettingsBridge for how this value gets pushed into
+  // through - see FeedbackBridge.tsx's HapticsSettingsBridge for how this value gets pushed into
   // @rific/feedback-press's own runtime context. True by default, matching that package's own
   // initialValue={{ vibrate: true }} before this setting existed.
   hapticsEnabled: boolean
@@ -260,7 +260,7 @@ export type SwirlSettings = {
   // Compact by default (icon-only FABs, no slider labels) - turning this on trades that density for
   // legibility: bigger FAB captions and slider labels, see SettingSlider/LabeledFab.
   showLabels: boolean
-  // Gates every self-gated play* call the mechanical sound hooks return (see
+  // Gates every mechanical sound, as @rific/feedback-press's Sound setting (see FeedbackBridge and
   // useMechanicalSounds.ts) - press/long-press feedback sound and the wall-bounce sound alike -
   // the same "callers never need to check the setting themselves" shape hapticsEnabled's own
   // HapticSettingsContext bridge already gives selection/medium/notification. True by default,

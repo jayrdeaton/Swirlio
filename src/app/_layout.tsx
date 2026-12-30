@@ -2,22 +2,21 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import * as AutoPaper from '@rific/auto-paper'
 import { Provider as AutoPaperProvider, useThemeSettings } from '@rific/auto-paper'
 import { DrawerProvider } from '@rific/drawer'
-import { FeedbackPressProvider, useHapticSettings } from '@rific/feedback-press'
 import { setReloadSplash } from '@rific/updater'
 import * as ExpoBlur from 'expo-blur'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
-import React, { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { Appearance, LogBox, Platform, StyleSheet, useColorScheme } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import * as RNPaper from 'react-native-paper'
 import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated'
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context'
 
 import { ControlGroupBottomSheetContent } from '@/components/ControlGroupBottomSheetContent'
 import { ControlGroupTopSheetContent } from '@/components/ControlGroupTopSheetContent'
 import { EdgeGuardBridge } from '@/components/EdgeGuardBridge'
+import { FeedbackBridge } from '@/components/FeedbackBridge'
 import { GuideHost } from '@/components/GuideHost'
 import { NavigationBarBridge } from '@/components/NavigationBarBridge'
 import { WindowSafeArea } from '@/components/WindowSafeArea'
@@ -27,8 +26,7 @@ import { SpeedRateBridgeProvider } from '@/hooks/speedRateBridge'
 import { useReady } from '@/hooks/splashGate'
 import { SwirlRandomizeProvider } from '@/hooks/swirlRandomize'
 import { SwirlResetProvider } from '@/hooks/swirlReset'
-import { useShutterSound, useTypewriterSound } from '@/hooks/useMechanicalSounds'
-import { SwirlSettingsProvider, useSwirlSettings } from '@/hooks/useSwirlSettings'
+import { SwirlSettingsProvider } from '@/hooks/useSwirlSettings'
 
 // Held open until every named gate in splashGate.ts reports ready - saved settings hydrating from
 // AsyncStorage (see useSwirlSettings' 'persistence' gate) and the MaterialCommunityIcons font every
@@ -74,46 +72,6 @@ function FontsGate() {
   const [fontsLoaded, fontsError] = useFonts(MaterialCommunityIcons.font)
   useReady('fonts', fontsLoaded || fontsError !== null)
   return null
-}
-
-// Bridges the persisted hapticsEnabled setting into @rific/feedback-press's own runtime context -
-// every haptic call site in the app (manual useVibration() calls and every auto-haptic FAB/button)
-// already gates on HapticSettingsContext.settings.vibrate, so this is the only place the toggle
-// needs to be wired in. Same shape as MonochromeThemeBridge above: read one context, push into
-// another's setter in an effect.
-function HapticsSettingsBridge() {
-  const { settings } = useSwirlSettings()
-  const { set } = useHapticSettings()
-
-  useEffect(() => {
-    set({ vibrate: settings.hapticsEnabled })
-  }, [settings.hapticsEnabled, set])
-
-  return null
-}
-
-// Wraps FeedbackPressProvider (rather than a HapticsSettingsBridge-style child pushing into a
-// settable context) because SoundContext has no such setter - FeedbackPressProvider's own `sound`
-// prop is a plain, always-live React prop (see its SoundContext.Provider value={sound ?? EMPTY_SOUND}),
-// unlike `initialValue`, which only ever seeds vibrate once. That means whatever computes `sound`
-// has to sit above FeedbackPressProvider in the tree, which in turn has to sit below
-// SwirlSettingsProvider to read useSwirlSettings() - hence this wrapper taking over
-// FeedbackPressProvider's own spot in RootLayout below, one level further in than before.
-// playTypewriter/playShutter self-gate on settings.soundEnabled already (see
-// useMechanicalSounds.ts) - same "caller doesn't check the setting" shape medium()/selection() give
-// HapticsSettingsBridge above, so this never needs its own soundEnabled branch the way
-// Expo-Starter's own FeedbackBridge does.
-function FeedbackSoundBridge({ children }: { children: React.ReactNode }) {
-  const playTypewriter = useTypewriterSound()
-  const playShutter = useShutterSound()
-  const sound = useMemo(() => ({ selection: playTypewriter, notification: playShutter }), [playTypewriter, playShutter])
-
-  return (
-    <FeedbackPressProvider initialValue={{ vibrate: true }} paper={RNPaper} sound={sound}>
-      <HapticsSettingsBridge />
-      {children}
-    </FeedbackPressProvider>
-  )
 }
 
 // The one screen's status bar, set as screen options rather than a <StatusBar> component: an app
@@ -183,7 +141,7 @@ export default function RootLayout() {
           mount the host. FeedbackPressProvider itself has no dependency on AutoPaperProvider being an
           ancestor (paper is a static import, not read from AutoPaper's own context), so this reorder
           is free. */}
-            <FeedbackSoundBridge>
+            <FeedbackBridge>
               {/* statusBar={false}: RootStack sets the bar per screen instead (see its comment). */}
               <AutoPaperProvider statusBar={false} initialValue={{ appearance: 'system', color: initialScheme === 'dark' ? MONOCHROME_WHITE : MONOCHROME_BLACK }} expoBlur={ExpoBlur}>
                 <MonochromeThemeBridge />
@@ -220,7 +178,7 @@ export default function RootLayout() {
                   </SwirlResetProvider>
                 </DrawerProvider>
               </AutoPaperProvider>
-            </FeedbackSoundBridge>
+            </FeedbackBridge>
           </SwirlSettingsProvider>
         </WindowSafeArea>
       </SafeAreaProvider>

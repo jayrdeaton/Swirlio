@@ -35,18 +35,18 @@ jest.mock('@expo/vector-icons/MaterialCommunityIcons', () => ({
 // itself resolves, not the dist/ file require.resolve() reports outside Jest (verified directly: a
 // probe planted in dist/audio/index.js never fired, the same probe planted in src/audio/index.ts
 // did, run against this exact app's own test suite).
-// Left real, useAudioPool's own player-pool setup defers behind real setTimeout(0) calls in a mount
+// Left real, useAudioPool's (and useGatedAudioPool's) own player-pool setup defers behind real setTimeout(0) calls in a mount
 // effect, in tests that never call the returned play() and don't care about audio pooling at all -
 // same "Active timers... worker process failed to exit gracefully" shape Hangman's own comment
 // documents for this identical specifier. Both call sites here (OnScreenControls.tsx directly, and
 // SwirlScreen via useMechanicalSounds) only need a stable no-op play callback, and neither this
 // app's onScreenControls.test.tsx nor swirlScreen.gesture.test.tsx assert on audio-pool behavior
-// itself, so - unlike Hangman's dedicated useClickSound.test.ts/usePopSound.test.ts, which need the
-// real hook and carve out a requireActual exception - a plain inert stub is safe here with no
-// per-file branching.
+// itself, so a plain inert stub is safe here with no per-file branching. FeedbackBridge.test.tsx,
+// which does need the real hooks, registers the real module itself.
 jest.mock('@rific/feedback-press/audio', () => ({
   __esModule: true,
-  useAudioPool: () => () => {}
+  useAudioPool: () => () => {},
+  useGatedAudioPool: () => () => {}
 }))
 
 // Surface unhandled promise rejections and uncaught exceptions during tests

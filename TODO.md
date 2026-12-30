@@ -45,7 +45,6 @@ From the 2026-12-24 review of all eleven released apps. The review read the work
 
 ### Copies of shared code
 
-- **Audio gating.** `src/hooks/useMechanicalSounds.ts:20` gates audio by hand, where `@rific/feedback-press` has `useGatedAudioPool`.
 - **`clamp`.** Defined in two files here. `@tastic/core` exports one, and `@rific/core` doesn't.
 - **Jest mocks.** The reanimated, gesture-handler, expo-router and worklets mocks are written per app (seven to nine variants of each across the fleet). They belong in `@infinitetoken/jest-config`.
 - **Metro config.** The `cacheVersion` block in the untracked `metro.config.js` is the copy nine apps carry. It belongs in an `@infinitetoken/metro-config`.

@@ -414,7 +414,7 @@ export function OnScreenControls({ visible, activeTargets, backDisabled, frozen,
   const playTypewriter = useTypewriterSound()
   const playShutter = useShutterSound()
   // Same haptic+sound pairing as useCanvasFeedback.ts's own selection/notification wrap: the gesture-target fan
-  // below is a Gesture.Pan(), not a Pressable/FAB, so it never goes through FeedbackSoundBridge's
+  // below is a Gesture.Pan(), not a Pressable/FAB, so it never goes through FeedbackBridge's
   // automatic sound wiring the way ordinary FABs in this file do.
   const selection = useCallback(() => {
     hapticSelection()

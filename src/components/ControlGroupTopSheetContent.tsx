@@ -356,7 +356,7 @@ export function ControlGroupTopSheetContent() {
               `effective*` overrides in useEffectiveSwirlValues.ts only check audioReactiveEnabled, not platform. */}
               {!isWeb && <SettingToggleFab icon='microphone' label='Audio Reactive' value={settings.audioReactiveEnabled} onValueChange={setAudioReactiveEnabled} />}
               {/* Governs the same shared HapticSettingsContext flag every haptic call site in the app
-              already gates on - see _layout.tsx's HapticsSettingsBridge - so this one toggle covers
+              already gates on - see FeedbackBridge.tsx's HapticsSettingsBridge - so this one toggle covers
               both the manual useVibration() calls and every auto-haptic FAB/button with no per-call-site
               changes needed. Hidden on web for the same reason Shake/Tilt are: expo-haptics is
               native-only, and useVibration's own web fallback (RN Web's Vibration.vibrate, guarded
@@ -366,9 +366,9 @@ export function ControlGroupTopSheetContent() {
               `vibrate` icon, a `vibrate`/`vibrate-off` pair read as near-duplicates at a glance despite
               meaning unrelated things (a physical shake gesture vs. press feedback on every tap). */}
               {!isWeb && <SettingToggleFab icon='gesture-tap' label='Haptics' value={settings.hapticsEnabled} onValueChange={setHapticsEnabled} />}
-              {/* Governs settings.soundEnabled, which every mechanical sound hook already self-gates
-              on (see useMechanicalSounds.ts) - press/long-press feedback sound (wired into
-              FeedbackPressProvider's own sound prop, see _layout.tsx's FeedbackSoundBridge) and the
+              {/* Governs settings.soundEnabled, which FeedbackBridge hands to @rific/feedback-press as
+              its Sound setting (see useMechanicalSounds.ts) - press/long-press feedback sound (wired
+              into FeedbackPressProvider's own sound prop) and the
               wall-bounce relay sound alike, with no per-call-site changes needed here either. Unlike
               Haptics/Shake/Audio reactive just above, not hidden on web: expo-audio (unlike
               expo-haptics) has a real web target, so there's no unsupported-platform reason to hide
