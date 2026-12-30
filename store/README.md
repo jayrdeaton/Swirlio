@@ -80,7 +80,7 @@ To upload: the version's Product Page Information > Header and Search Results, p
 
 **Content Rights:** no third-party artwork. The icon font is MaterialCommunityIcons through `@expo/vector-icons` (Apache 2.0). The three interface sounds in `assets/sounds/` (typewriter, shutter, relay) come from Jay's `Sounds` folder; confirm they're original recordings, or note their source here, before answering "no third-party content".
 
-**Pricing and Availability:** Free (0.00 USD base price), every country or region except China mainland (every app there needs an ICP filing number) and Vietnam (its license rule is for games, which Swirlio isn't, so it could be added later; left out to match the fleet). Apple Silicon Mac and Apple Vision Pro availability unticked: the app has never been run on either, and a Mac has no motion sensor for tilt and shake.
+**Pricing and Availability:** Free (0.00 USD base price), every country or region except China mainland (every app there needs an ICP filing number) and Vietnam (its license rule is for games, which Swirlio isn't, so it could be added later; left out to match the fleet). Apple Silicon Mac stays unticked: a Mac has no motion sensor for tilt and shake, so Swirlio is left out of the app by app Mac rule (2026-12-30). Apple Vision Pro stays unticked: never run on it.
 
 **Export compliance:** already answered by `ITSAppUsesNonExemptEncryption: false` in `app.json`, so App Store Connect doesn't ask.
 
