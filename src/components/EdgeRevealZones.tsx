@@ -1,5 +1,5 @@
-import { useHoldToRepeat } from '@rific/feedback-press'
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Pressable, useHoldToRepeat } from '@rific/feedback-press'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { RANDOMIZE_HOLD_REPEAT_MS } from '@/constants/holdToRepeat'
@@ -84,11 +84,11 @@ export function EdgeRevealZones({ onReveal, active, triggerStackExpanded, onPaus
   // its group triggers (see that shared constant's own comment for why randomize gets a real shared
   // constant instead of the usual per-file duplication) - this zone is reachable independently of those
   // (see the top-of-file comment: it's what catches a long press while the real controls are hidden
-  // entirely), so it needs its own instance rather than sharing theirs. This zone's own Pressables are
-  // plain react-native ones, not @rific/feedback-press wrappers (nothing here is Paper-themed), so
+  // entirely), so it needs its own instance rather than sharing theirs. These zones' Pressables are
+  // silent (hapticDisabled, soundDisabled), since nothing visible is being pressed, so
   // useHoldToRepeat's own built-in per-tick selection() pulse is the *only* haptic this corner gets at
-  // all - unlike OnScreenControls' FAB-backed triggers, there's no auto-wired notification() from a
-  // wrapper component underneath to layer on top of.
+  // all - unlike OnScreenControls' FAB-backed triggers, there's no wrapper's notification() underneath
+  // to layer on top of.
   const randomizeHold = useHoldToRepeat(onRandomizeEverything, RANDOMIZE_HOLD_REPEAT_MS)
 
   if (!active) return null
@@ -106,6 +106,8 @@ export function EdgeRevealZones({ onReveal, active, triggerStackExpanded, onPaus
       even mean here. */}
       <Pressable
         testID='edge-reveal-top-left'
+        hapticDisabled
+        soundDisabled
         onPress={() => {
           onReveal()
           onPause()
@@ -118,12 +120,14 @@ export function EdgeRevealZones({ onReveal, active, triggerStackExpanded, onPaus
       {/* Same onPress/onLongPress split as the top-left zone, and the exact same long-press bonus
       (onRecenterEverything) - the bottom zone's own short press stays a plain reveal (no pause bonus of
       its own, unlike the top-left corner's), so it's still just onReveal there. */}
-      <Pressable testID='edge-reveal-bottom' onPress={onReveal} onLongPress={onRecenterEverything} delayLongPress={LONG_PRESS_MS} onHoverIn={onReveal} style={[styles.bottomZone, { bottom: insets.bottom }]} />
+      <Pressable testID='edge-reveal-bottom' hapticDisabled soundDisabled onPress={onReveal} onLongPress={onRecenterEverything} delayLongPress={LONG_PRESS_MS} onHoverIn={onReveal} style={[styles.bottomZone, { bottom: insets.bottom }]} />
       {/* Same onPress/onLongPress split as the top-left zone above, for the same reason. onExpandTriggerStack
       only fires while triggerStackExpanded is already false - pressing this corner on an
       already-expanded stack is just a plain reveal, not a redundant state write. */}
       <Pressable
         testID='edge-reveal-top-right'
+        hapticDisabled
+        soundDisabled
         onPress={() => {
           onReveal()
           if (!triggerStackExpanded) onExpandTriggerStack()

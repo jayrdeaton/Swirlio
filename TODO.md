@@ -56,9 +56,9 @@ From the 2026-12-24 review of all eleven released apps. The review read the work
 - **ESLint plugin placement.** `eslint-plugin-package-json` sits under dependencies (reported).
 - **`.gitignore`.** One of eleven variants across the fleet. It is a fingerprint input, so align it only alongside a native build.
 - **Gradle memory guard.** `eas.json:26` runs `:app:bundleRelease --max-workers=2` with no `--init-script ../gradle/eas.init.gradle`, and there is no `gradle/` folder. AtlasTastic, DuelTastic, HexFleet and PuckTastic have the guard.
-- **Lint rules.** The feedback-press rule is off here. See the decision below.
+- **Lint rules.** The feedback-press rule is on here since 2026-12-30, from `@infinitetoken/eslint-config` 0.3.0's `/expo` preset.
 - **`react-test-renderer`.** Still a dependency here (reported).
 
 ### Decided by Jay (2026-12-27)
 
-- **Feedback-press lint rule: on for every app, through `@infinitetoken/eslint-config`.** It is on in AtlasTastic and Lumber only today.
+- **Feedback-press lint rule: on for every app, through `@infinitetoken/eslint-config`.** Done here 2026-12-30, not released: the corner and bottom reveal zones are feedback-press's, kept silent.
