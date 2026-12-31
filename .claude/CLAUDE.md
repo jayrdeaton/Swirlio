@@ -389,3 +389,13 @@ In an iPad window (iPadOS 26 and later) the app starts under the system's own cl
 - The FABs, the reveal zones and the top sheet already went by the safe area, so the wrapper was the whole fix.
 - **Checked** in a Release build on the iPad simulator, portrait: unchanged full screen, and in a window one tap where the pause button sits, below the dots, brought the controls up and paused. Not checked in landscape.
 - JavaScript only, so it can go out as an update.
+
+## Asking for a rating (2026-12-30)
+
+`@rific/review-prompt` asks for a store rating after three good moments, three days after the first launch, once a version and 120 days apart. Not released yet, and not seen in a build of this app.
+
+- **What counts here:** there's nothing to win, so it's a minute or more of playing with the canvas while the controls are hidden, reported as they come back (`useControlsVisibility`). Time in the background isn't counted.
+- **`usePlayedGoodMoment` (`src/hooks/reviewPrompt.ts`) waits a beat first,** and the controls hiding again before then drops it, so the prompt can't come up under a finger on the canvas.
+- **Never from a button, and never a question first** ("Do you like this game?"): Google Play doesn't allow the question, and the system may show nothing.
+- **The root layout imports `src/hooks/reviewPrompt.ts`,** since creating the prompt is what notes the day the app was first opened. On the web it does nothing.
+- **`expo-store-review` is native,** so this needs a new build: an over-the-air update made after it doesn't reach the builds before it.

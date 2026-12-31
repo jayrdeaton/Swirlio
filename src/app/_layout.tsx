@@ -1,3 +1,5 @@
+import '@/hooks/reviewPrompt'
+
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import * as AutoPaper from '@rific/auto-paper'
 import { Provider as AutoPaperProvider, useThemeSettings } from '@rific/auto-paper'

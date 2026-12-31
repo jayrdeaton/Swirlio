@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { controlsAutoHideDelayMs } from '@/constants/swirlSettingsRanges'
 
+import { usePlayedGoodMoment } from './reviewPrompt'
 import { useSwirlSettings } from './useSwirlSettings'
 
 // Whether the on-screen controls are showing: hidden after a stretch of doing nothing, brought back from
@@ -10,6 +11,7 @@ export function useControlsVisibility(groupSheetVisible: boolean) {
   const { settings, setTriggerStackExpanded } = useSwirlSettings()
 
   const [controlsVisible, setControlsVisible] = useState(true)
+  usePlayedGoodMoment(controlsVisible)
   // Bumped by revealControls (an edge hover/press - the only way the controls come back once hidden)
   // - this is what the idle-fade-out effect keys off, so it restarts the countdown to fading away
   // every time the controls come back up.
